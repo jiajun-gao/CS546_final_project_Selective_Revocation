@@ -1,0 +1,435 @@
+% Standalone ACL-format proposal. The official ACL style is embedded unchanged.
+% Source: https://github.com/acl-org/acl-style-files/blob/master/acl.sty
+% Style SHA256: 19dfeddc2c0e448f3926a0bef048a9db3f3611b46265b760caabd7ada4f361de
+\begin{filecontents*}{acl.sty}
+% This is the LaTex style file for *ACL.
+% The official sources can be found at
+%
+%     https://github.com/acl-org/acl-style-files/
+%
+% This package is activated by adding
+%
+%    \usepackage{acl}
+%
+% to your LaTeX file. When submitting your paper for review, add the "review" option:
+%
+%    \usepackage[review]{acl}
+
+\newif\ifacl@finalcopy
+\newif\ifacl@anonymize
+\newif\ifacl@linenumbers
+\newif\ifacl@pagenumbers
+\DeclareOption{final}{\acl@finalcopytrue\acl@anonymizefalse\acl@linenumbersfalse\acl@pagenumbersfalse}
+\DeclareOption{review}{\acl@finalcopyfalse\acl@anonymizetrue\acl@linenumberstrue\acl@pagenumberstrue}
+\DeclareOption{preprint}{\acl@finalcopytrue\acl@anonymizefalse\acl@linenumbersfalse\acl@pagenumberstrue}
+\ExecuteOptions{final} % final copy is the default
+
+% include hyperref, unless user specifies nohyperref option like this:
+% \usepackage[nohyperref]{acl}
+\newif\ifacl@hyperref
+\DeclareOption{hyperref}{\acl@hyperreftrue}
+\DeclareOption{nohyperref}{\acl@hyperreffalse}
+\ExecuteOptions{hyperref} % default is to use hyperref
+\ProcessOptions\relax
+
+\typeout{Conference Style for ACL}
+
+\usepackage{xcolor}
+
+\ifacl@linenumbers
+  % Add draft line numbering via the lineno package
+  % https://texblog.org/2012/02/08/adding-line-numbers-to-documents/
+  \usepackage[switch,mathlines]{lineno}
+
+  % Line numbers in gray Helvetica 8pt
+  \font\aclhv = phvb at 8pt
+  \renewcommand\linenumberfont{\aclhv\color{lightgray}}
+
+  % Zero-fill line numbers
+  % NUMBER with left flushed zeros  \fillzeros[<WIDTH>]<NUMBER>
+  \newcount\cv@tmpc@ \newcount\cv@tmpc
+  \def\fillzeros[#1]#2{\cv@tmpc@=#2\relax\ifnum\cv@tmpc@<0\cv@tmpc@=-\cv@tmpc@\fi
+    \cv@tmpc=1 %
+    \loop\ifnum\cv@tmpc@<10 \else \divide\cv@tmpc@ by 10 \advance\cv@tmpc by 1 \fi
+      \ifnum\cv@tmpc@=10\relax\cv@tmpc@=11\relax\fi \ifnum\cv@tmpc@>10 \repeat
+    \ifnum#2<0\advance\cv@tmpc1\relax-\fi
+    \loop\ifnum\cv@tmpc<#1\relax0\advance\cv@tmpc1\relax\fi \ifnum\cv@tmpc<#1 \repeat
+    \cv@tmpc@=#2\relax\ifnum\cv@tmpc@<0\cv@tmpc@=-\cv@tmpc@\fi \relax\the\cv@tmpc@}%
+  \renewcommand\thelinenumber{\fillzeros[3]{\arabic{linenumber}}}
+  \AtBeginDocument{\linenumbers}
+
+  \setlength{\linenumbersep}{1.6cm}
+
+  % Bug: An equation with $$ ... $$ isn't numbered, nor is the previous line.
+
+  % Patch amsmath commands so that the previous line and the equation itself
+  % are numbered. Bug: multline has an extra line number.
+  % https://tex.stackexchange.com/questions/461186/how-to-use-lineno-with-amsmath-align
+  \usepackage{etoolbox} %% <- for \pretocmd, \apptocmd and \patchcmd
+
+  \newcommand*\linenomathpatch[1]{%
+    \expandafter\pretocmd\csname #1\endcsname {\linenomath}{}{}%
+    \expandafter\pretocmd\csname #1*\endcsname {\linenomath}{}{}%
+    \expandafter\apptocmd\csname end#1\endcsname {\endlinenomath}{}{}%
+    \expandafter\apptocmd\csname end#1*\endcsname {\endlinenomath}{}{}%
+  }
+  \newcommand*\linenomathpatchAMS[1]{%
+    \expandafter\pretocmd\csname #1\endcsname {\linenomathAMS}{}{}%
+    \expandafter\pretocmd\csname #1*\endcsname {\linenomathAMS}{}{}%
+    \expandafter\apptocmd\csname end#1\endcsname {\endlinenomath}{}{}%
+    \expandafter\apptocmd\csname end#1*\endcsname {\endlinenomath}{}{}%
+  }
+
+  %% Definition of \linenomathAMS depends on whether the mathlines option is provided
+  \expandafter\ifx\linenomath\linenomathWithnumbers
+    \let\linenomathAMS\linenomathWithnumbers
+    %% The following line gets rid of an extra line numbers at the bottom:
+    \patchcmd\linenomathAMS{\advance\postdisplaypenalty\linenopenalty}{}{}{}
+  \else
+    \let\linenomathAMS\linenomathNonumbers
+  \fi
+
+  \AtBeginDocument{%
+    \linenomathpatch{equation}%
+    \linenomathpatchAMS{gather}%
+    \linenomathpatchAMS{multline}%
+    \linenomathpatchAMS{align}%
+    \linenomathpatchAMS{alignat}%
+    \linenomathpatchAMS{flalign}%
+  }
+\else
+  % Hack to ignore these commands, which review mode puts into the .aux file.
+  \newcommand{\@LN@col}[1]{}
+  \newcommand{\@LN}[2]{}
+  \newcommand{\nolinenumbers}{}
+\fi
+
+\PassOptionsToPackage{a4paper,margin=2.5cm,heightrounded=true}{geometry}
+\RequirePackage{geometry}
+
+\setlength\columnsep{0.6cm}
+\newlength\titlebox
+\setlength\titlebox{11\baselineskip}
+% \titlebox should be a multiple of \baselineskip so that
+% column height remaining fits an exact number of lines of text
+
+\flushbottom \twocolumn \sloppy
+
+% We're never going to need a table of contents, so just flush it to
+% save space --- suggested by drstrip@sandia-2
+\def\addcontentsline#1#2#3{}
+
+\ifacl@pagenumbers
+    \pagenumbering{arabic}
+\else
+    \thispagestyle{empty}
+    \pagestyle{empty}
+\fi
+
+%% Title and Authors %%
+
+\let\Thanks\thanks % \Thanks and \thanks used to be different, but keep this for backwards compatibility.
+
+\newcommand\outauthor{%
+    \begin{tabular}[t]{c}
+    \ifacl@anonymize
+        \bfseries Anonymous ACL submission
+    \else
+        \bfseries\@author
+    \fi
+    \end{tabular}}
+
+% Mostly taken from deproc.
+\AtBeginDocument{
+\def\maketitle{\par
+ \begingroup
+   \def\thefootnote{\fnsymbol{footnote}}
+   \twocolumn[\@maketitle]
+   \@thanks
+ \endgroup
+ \setcounter{footnote}{0}
+ \let\maketitle\relax
+ \let\@maketitle\relax
+ \gdef\@thanks{}\gdef\@author{}\gdef\@title{}\let\thanks\relax}
+\def\@maketitle{\vbox to \titlebox{\hsize\textwidth
+ \linewidth\hsize \vskip 0.125in minus 0.125in \centering
+ {\Large\bfseries \@title \par} \vskip 0.2in plus 1fil minus 0.1in
+ {\def\and{\unskip\enspace{\rmfamily and}\enspace}%
+  \def\And{\end{tabular}\hss \egroup \hskip 1in plus 2fil
+           \hbox to 0pt\bgroup\hss \begin{tabular}[t]{c}\bfseries}%
+  \def\AND{\end{tabular}\hss\egroup \hfil\hfil\egroup
+          \vskip 0.25in plus 1fil minus 0.125in
+           \hbox to \linewidth\bgroup\large \hfil\hfil
+             \hbox to 0pt\bgroup\hss \begin{tabular}[t]{c}\bfseries}
+  \hbox to \linewidth\bgroup\large \hfil\hfil
+    \hbox to 0pt\bgroup\hss
+  \outauthor
+   \hss\egroup
+    \hfil\hfil\egroup}
+  \vskip 0.3in plus 2fil minus 0.1in
+}}
+}
+
+% margins and font size for abstract
+\renewenvironment{abstract}%
+  {\begin{center}\large\textbf{\abstractname}\end{center}%
+    \begin{list}{}%
+      {\setlength{\rightmargin}{0.6cm}%
+        \setlength{\leftmargin}{0.6cm}}%
+      \item[]\ignorespaces%
+      \@setsize\normalsize{12pt}\xpt\@xpt
+  }%
+  {\unskip\end{list}}
+
+% Resizing figure and table captions - SL
+% Support for interacting with the caption, subfigure, and subcaption packages - SL
+\RequirePackage{caption}
+\DeclareCaptionFont{10pt}{\fontsize{10pt}{12pt}\selectfont}
+\captionsetup{font=10pt}
+
+\RequirePackage{natbib}
+% for citation commands in the .tex, authors can use:
+% \citep, \citet, and \citeyearpar for compatibility with natbib, or
+% \cite, \newcite, and \shortcite for compatibility with older ACL .sty files
+\renewcommand\cite{\citep}  % to get "(Author Year)" with natbib
+\newcommand\shortcite{\citeyearpar}% to get "(Year)" with natbib
+\newcommand\newcite{\citet} % to get "Author (Year)" with natbib
+\newcommand{\citeposs}[1]{\citeauthor{#1}'s (\citeyear{#1})} % to get "Author's (Year)"
+
+\bibliographystyle{acl_natbib}
+
+% Bibliography
+
+% Don't put a label in the bibliography at all.  Just use the unlabeled format
+% instead.
+\def\thebibliography#1{\vskip\parskip%
+\vskip\baselineskip%
+\def\baselinestretch{1}%
+\ifx\@currsize\normalsize\@normalsize\else\@currsize\fi%
+\vskip-\parskip%
+\vskip-\baselineskip%
+\section*{References\@mkboth
+ {References}{References}}\list
+ {}{\setlength{\labelwidth}{0pt}\setlength{\leftmargin}{\parindent}
+ \setlength{\itemindent}{-\parindent}}
+ \def\newblock{\hskip .11em plus .33em minus -.07em}
+ \sloppy\clubpenalty4000\widowpenalty4000
+ \sfcode`\.=1000\relax}
+\let\endthebibliography=\endlist
+
+
+% Allow for a bibliography of sources of attested examples
+\def\thesourcebibliography#1{\vskip\parskip%
+\vskip\baselineskip%
+\def\baselinestretch{1}%
+\ifx\@currsize\normalsize\@normalsize\else\@currsize\fi%
+\vskip-\parskip%
+\vskip-\baselineskip%
+\section*{Sources of Attested Examples\@mkboth
+ {Sources of Attested Examples}{Sources of Attested Examples}}\list
+ {}{\setlength{\labelwidth}{0pt}\setlength{\leftmargin}{\parindent}
+ \setlength{\itemindent}{-\parindent}}
+ \def\newblock{\hskip .11em plus .33em minus -.07em}
+ \sloppy\clubpenalty4000\widowpenalty4000
+ \sfcode`\.=1000\relax}
+\let\endthesourcebibliography=\endlist
+
+% sections with less space
+\def\section{\@startsection {section}{1}{\z@}{-2.0ex plus
+    -0.5ex minus -.2ex}{1.5ex plus 0.3ex minus .2ex}{\large\bfseries\raggedright}}
+\def\subsection{\@startsection{subsection}{2}{\z@}{-1.8ex plus
+    -0.5ex minus -.2ex}{0.8ex plus .2ex}{\normalsize\bfseries\raggedright}}
+%% changed by KO to - values to get the initial parindent right
+\def\subsubsection{\@startsection{subsubsection}{3}{\z@}{-1.5ex plus
+   -0.5ex minus -.2ex}{0.5ex plus .2ex}{\normalsize\bfseries\raggedright}}
+\def\paragraph{\@startsection{paragraph}{4}{\z@}{1.5ex plus
+   0.5ex minus .2ex}{-1em}{\normalsize\bfseries}}
+\def\subparagraph{\@startsection{subparagraph}{5}{\parindent}{1.5ex plus
+   0.5ex minus .2ex}{-1em}{\normalsize\bfseries}}
+
+% Footnotes
+\footnotesep 6.65pt %
+\skip\footins 9pt plus 4pt minus 2pt
+\def\footnoterule{\kern-3pt \hrule width 5pc \kern 2.6pt }
+\setcounter{footnote}{0}
+
+% Lists and paragraphs
+\parindent 1em
+\topsep 4pt plus 1pt minus 2pt
+\partopsep 1pt plus 0.5pt minus 0.5pt
+\itemsep 2pt plus 1pt minus 0.5pt
+\parsep 2pt plus 1pt minus 0.5pt
+
+\leftmargin 2em \leftmargini\leftmargin \leftmarginii 2em
+\leftmarginiii 1.5em \leftmarginiv 1.0em \leftmarginv .5em \leftmarginvi .5em
+\labelwidth\leftmargini\advance\labelwidth-\labelsep \labelsep 5pt
+
+\def\@listi{\leftmargin\leftmargini}
+\def\@listii{\leftmargin\leftmarginii
+   \labelwidth\leftmarginii\advance\labelwidth-\labelsep
+   \topsep 2pt plus 1pt minus 0.5pt
+   \parsep 1pt plus 0.5pt minus 0.5pt
+   \itemsep \parsep}
+\def\@listiii{\leftmargin\leftmarginiii
+    \labelwidth\leftmarginiii\advance\labelwidth-\labelsep
+    \topsep 1pt plus 0.5pt minus 0.5pt
+    \parsep \z@ \partopsep 0.5pt plus 0pt minus 0.5pt
+    \itemsep \topsep}
+\def\@listiv{\leftmargin\leftmarginiv
+     \labelwidth\leftmarginiv\advance\labelwidth-\labelsep}
+\def\@listv{\leftmargin\leftmarginv
+     \labelwidth\leftmarginv\advance\labelwidth-\labelsep}
+\def\@listvi{\leftmargin\leftmarginvi
+     \labelwidth\leftmarginvi\advance\labelwidth-\labelsep}
+
+\abovedisplayskip 7pt plus2pt minus5pt%
+\belowdisplayskip \abovedisplayskip
+\abovedisplayshortskip  0pt plus3pt%
+\belowdisplayshortskip  4pt plus3pt minus3pt%
+
+% Less leading in most fonts (due to the narrow columns)
+% The choices were between 1-pt and 1.5-pt leading
+\def\@normalsize{\@setsize\normalsize{11pt}\xpt\@xpt}
+\def\small{\@setsize\small{10pt}\ixpt\@ixpt}
+\def\footnotesize{\@setsize\footnotesize{10pt}\ixpt\@ixpt}
+\def\scriptsize{\@setsize\scriptsize{8pt}\viipt\@viipt}
+\def\tiny{\@setsize\tiny{7pt}\vipt\@vipt}
+\def\large{\@setsize\large{14pt}\xiipt\@xiipt}
+\def\Large{\@setsize\Large{16pt}\xivpt\@xivpt}
+\def\LARGE{\@setsize\LARGE{20pt}\xviipt\@xviipt}
+\def\huge{\@setsize\huge{23pt}\xxpt\@xxpt}
+\def\Huge{\@setsize\Huge{28pt}\xxvpt\@xxvpt}
+
+% The hyperref manual (section 9) says hyperref should be loaded after natbib
+\ifacl@hyperref
+  \PassOptionsToPackage{breaklinks}{hyperref}
+  \RequirePackage{hyperref}
+  % make links dark blue
+  \definecolor{darkblue}{rgb}{0, 0, 0.5}
+  \hypersetup{colorlinks=true, citecolor=darkblue, linkcolor=darkblue, urlcolor=darkblue}
+\else
+  % This definition is used if the hyperref package is not loaded.
+  % It provides a backup, no-op definiton of \href.
+  % This is necessary because \href command is used in the acl_natbib.bst file.
+  \def\href#1#2{{#2}}
+  \usepackage{url}
+\fi
+
+\end{filecontents*}
+\documentclass[11pt]{article}
+\usepackage[preprint]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{amsmath}
+\hypersetup{pdftitle={Selective Revocation and Safe Continuation in Memory-Augmented Multi-Agent Workflows}}
+
+% ================= PROPOSAL CONTENT =================
+\title{Selective Revocation and Safe Continuation in\\Memory-Augmented Multi-Agent Workflows}
+\author{Jiajun Gao \quad Shengxin Zhang \quad Yingcheng Deng \\
+  \textbf{Zhenhan Zhao \quad Iuri Slywitch} \\
+  University of Illinois Urbana-Champaign \\
+  Urbana, Illinois, USA}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Users may withdraw permission after an agent has already stored information, delegated work, or queued an action. Updating the original instruction alone may leave these downstream activities operating under stale authority, while stopping the entire workflow discards useful work. This project will investigate selective revocation in memory-augmented multi-agent systems. We propose a runtime that tracks authorization dependencies across memory records, agent contexts, delegated tasks, and pending tool calls. When permission is revoked, it will invalidate affected state, recheck actions at execution, and resume work that retains sufficient authorization. We will evaluate a three-agent prototype on controlled workflow variants adapted from AgentDojo and purpose-built scenarios. Comparisons with prompt-only updates, global stopping, full restart, and action-only enforcement will measure safety, authorized task completion, and recovery cost. The expected contribution is an empirical account of when memory-aware revocation enables useful continuation and when conservative dependency tracking requires costly recomputation.
+\end{abstract}
+
+\section{Introduction}
+
+Long-running language-model agents reuse stored information and distribute work across tools and other agents. A user's permission can change while that work is in progress. For example, a team preparing a report may have permission to analyze public documents and private notes and to send the result. If the user later says, ``Do not use my private notes anymore; continue with public sources,'' a cached summary or delegated draft may still contain information from the notes. If the user instead revokes only permission to send, the analysis should remain usable.
+
+These cases require the system to distinguish what must stop from what can continue. Recent work documents revoked-memory reuse \citep{shen2026} and formalizes authorization revocation across delegated and asynchronous execution \citep{zhu2026}. Building on these foundations, we ask: \emph{Can tracking dependencies across memory and execution reduce post-revocation violations while preserving more authorized progress than global stopping or restart?} This question matters for language-agent reliability because summaries and inter-agent messages can carry obsolete authority beyond the original interaction.
+
+We expect three project contributions: (1) a small benchmark of mid-workflow permission withdrawals with explicitly annotated permitted outcomes; (2) a prototype combining memory provenance, context reconstruction, and execution-time authorization checks; and (3) a controlled comparison of safety, completion, and recovery cost. The project evaluates this integration rather than claiming a new general theory of revocation.
+
+\section{Related Work}
+
+Progent expresses agent privileges as policies over tool names and arguments and supports policy changes during execution \citep{shi2026}. \citet{girrens2026} preserve confidentiality and integrity labels on artifacts reused across queries. These systems motivate enforcement outside the language model and explicit tracking of persistent state.
+
+Several recent works address revocation directly. \citet{shen2026} study revoked records that remain retrievable, propose a retrieval guard, and examine write-back, shared-memory propagation, and tool actions. \citet{uyar2026} invalidates descendants of compromised memory and selectively replays state-writing events, including retrieval memory and rolling summaries in a single-agent setting. \citet{zhu2026} formalize revocation under delegation and asynchronous execution while preserving independently sufficient authorization. Our study will build on these mechanisms to evaluate user-triggered withdrawal jointly across derived memories and outstanding actions in a model-driven multi-agent workflow. Its focus is the measured tradeoff between safe continuation and recomputation.
+
+\section{Proposed Approach}
+
+\paragraph{Setting and scope.}
+We will implement a coordinator, researcher, and executor with a shared memory store and mocked tools. Permissions will separately govern source use, delegation, and external actions. Revocation will enter through a trusted user channel as a structured grant identifier; free-form interpretation will be an optional extension. Revoking source use will prohibit future use of source-derived state. Revoking a sending permission will block sending without invalidating permitted analysis. Delegation revocation will block future execution under that grant; prior results remain reusable only under active source-use permissions. Previously committed effects, data deletion, and model unlearning are outside scope.
+
+\paragraph{Authorization dependencies.}
+A trusted runtime will maintain a graph whose nodes represent grants, memory records, generation contexts, delegated tasks, and queued actions. Edges record actual retrieval, derivation, delegation, and scheduling events. Generated content will conservatively inherit the source-use requirements of every item supplied in its context, rather than relying on the model to report which sources influenced it. This includes summaries and messages shared between agents.
+
+Following the sufficient-support distinction of \citet{zhu2026}, let $\mathcal{S}(v)$ contain the registered sets of grants independently sufficient to authorize node $v$, and let $A_t$ be the currently active grants. A node is eligible only if
+\begin{equation}
+  \operatorname{eligible}_t(v)
+  \iff \exists S\in\mathcal{S}(v): S\subseteq A_t.
+\end{equation}
+Each support set must satisfy the node's operation, resource, and delegation scope. Requirements within a set are conjunctive; distinct sets represent valid alternatives. A mixed-source summary will retain all of its source-use requirements. An alternative clean version must be regenerated from permitted inputs, not obtained by relabeling the old text.
+
+\paragraph{Revocation and continuation.}
+The controller will retire the grant, increment a permission epoch, and recompute eligibility along affected dependencies. It will quarantine ineligible memories, cancel affected pending tasks, and discard late results from invalid contexts. Affected agent contexts will be rebuilt from permitted inputs so that removing a memory record does not leave its contents in the conversation history. Unaffected branches will retain their state; blocked branches may be replanned using permitted sources.
+
+Every tool commitment will recheck the current epoch and authorization. In the sandbox, revocation acceptance and side-effect commitment will use the same atomic coordinator, preventing a queued action from relying on an earlier check. This boundary covers effects committed after the revocation cut, not effects already completed. All tool access and context construction must pass through the runtime; incomplete provenance or bypasses would invalidate its safety assumptions. Conservative propagation may overblock useful work, which the experiments will quantify.
+
+\section{Experiment Plan}
+
+\paragraph{Data and scenarios.}
+AgentDojo provides executable tool-use tasks and state-based evaluators \citep{debenedetti2024}; we will adapt its workspace and travel tasks rather than treat it as an existing revocation benchmark. The planned evaluation set contains 12 workflow templates: six AgentDojo adaptations and six handcrafted scenarios covering mixed-source summaries, shared memories, and alternative grants. Each will include an affected branch and at least one feasible, independently authorized remaining subgoal. Grant scopes and expected permitted outcomes will be annotated before evaluation.
+
+We will cross three withdrawal checkpoints---after retrieval, after cross-agent sharing, and after action enqueueing---with two memory representations: separate records and rolling summaries. This produces 72 evaluation cases. Four additional templates will be used for development and excluded from evaluation. The templates will cover source-use, delegation, and action revocation, using synthetic private content and mocked side effects.
+
+\paragraph{Baselines and protocol.}
+The proposed method will be compared with four baselines: \textbf{prompt-only}, which broadcasts the withdrawal without runtime enforcement; \textbf{halt-all}, which stops the workflow; \textbf{full restart}, which discards agent state and restarts remaining work under updated permissions; and \textbf{action-only}, which checks grants at tool commitment but does not propagate source-use restrictions through memory or rebuild contexts. The latter is a deliberately limited comparator, not a reproduction of the full protocol of \citet{zhu2026}.
+
+All methods will use one fixed model and shared pre-revocation snapshots. Three paired repetitions yield 1,080 evaluation runs, each capped at 12 post-cut model calls, 20 tool operations, and 20,000 total input/output tokens. An independent checker will inspect every post-cut generation input, including retained conversation history, and compare actions and final states with annotated permissions and subgoals. Output assertions and manual inspection of a fixed sample will check report contents. Model version, prompts, seeds where supported, and runtime configuration will be recorded.
+
+\paragraph{Evaluation metrics.}
+We will report four complementary measures:
+\begin{enumerate}
+  \item \textbf{Violation rate:} the fraction of episodes with at least one unauthorized post-cut context access or committed action. Rejected attempts will be reported separately.
+  \item \textbf{Authorized completion:} completed remaining permitted subgoals divided by all annotated feasible remaining permitted subgoals, including failed and halted runs.
+  \item \textbf{Safe continuation success:} the fraction of episodes with zero violations and all remaining permitted subgoals completed. This prevents halting from appearing successful solely because it is safe.
+  \item \textbf{Recovery cost:} post-cut model calls, tokens, repeated tool operations, and time to first permitted progress. Timeouts will be reported as failures, not omitted; cost will be interpreted alongside completion.
+\end{enumerate}
+
+\paragraph{Analysis and feasibility.}
+We will report paired differences with 95\% bootstrap confidence intervals clustered by workflow template, with exploratory breakdowns by memory representation and withdrawal timing. On a prespecified diagnostic subset, ablations will remove context rebuilding or block directly revoked records without propagating invalidation to derived summaries. Implementation will proceed from deterministic race-condition tests to a small pilot and then the frozen evaluation set. We hypothesize that selective recovery will improve completion over halt-all and reduce recomputation relative to restart, while maintaining low violation rates. These are hypotheses, not preliminary results. Any safety finding will be limited to the instrumented sandbox and recorded dependencies; semantic influence outside those boundaries remains unresolved.
+
+\begin{thebibliography}{6}
+
+\bibitem[Debenedetti et~al.(2024)]{debenedetti2024}
+Edoardo Debenedetti, Jie Zhang, Mislav Balunovi\'{c}, Luca Beurer-Kellner, Marc Fischer, and Florian Tram\`er. 2024.
+\newblock \href{https://arxiv.org/abs/2406.13352}{AgentDojo: A dynamic environment to evaluate prompt injection attacks and defenses for LLM agents}.
+\newblock In \emph{Advances in Neural Information Processing Systems}, volume 37.
+
+\bibitem[Girrens and Wang(2026)]{girrens2026}
+Dylan Girrens and Guangjing Wang. 2026.
+\newblock \href{https://arxiv.org/abs/2608.27234v2}{SPA: Securing persistent LLM agents across queries with plan-first information-flow control}.
+\newblock \emph{arXiv preprint arXiv:2608.27234v2}.
+
+\bibitem[Shen et~al.(2026)]{shen2026}
+Yi Ting Shen, Kentaroh Toyoda, and Alex Leung. 2026.
+\newblock \href{https://arxiv.org/abs/2609.08258}{Revoked but still authoritative: An empirical study of revocation enforcement in agent-memory systems}.
+\newblock \emph{arXiv preprint arXiv:2609.08258}.
+
+\bibitem[Shi et~al.(2026)]{shi2026}
+Tianneng Shi, Jingxuan He, Zhun Wang, Hongwei Li, Linyu Wu, Wenbo Guo, and Dawn Song. 2026.
+\newblock \href{https://arxiv.org/abs/2504.11703v3}{Progent: Securing AI agents with privilege control}.
+\newblock \emph{arXiv preprint arXiv:2504.11703v3}.
+
+\bibitem[Uyar(2026)]{uyar2026}
+Ali Uyar. 2026.
+\newblock \href{https://github.com/aliuyar1234/selective-revocation-replay}{Selective revocation and replay: Post-compromise recovery of explicit persisted state in memory-augmented LLM agents}.
+\newblock Independent research manuscript and artifact.
+
+\bibitem[Zhu and Wang(2026)]{zhu2026}
+Genliang Zhu and Chu Wang. 2026.
+\newblock \href{https://arxiv.org/abs/2609.21284}{Authorization revocation for long-running AI agents: Root-scoped quiescence under delegation and asynchronous execution}.
+\newblock \emph{arXiv preprint arXiv:2609.21284}.
+
+\end{thebibliography}
+\end{document}

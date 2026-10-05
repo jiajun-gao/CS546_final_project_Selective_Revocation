@@ -1,0 +1,18 @@
+# macOS
+.DS_Store
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.toc
+*.bbl
+*.blg
+# acl.sty is regenerated from the filecontents block in the .tex
+acl.sty
+
+# Office lock files
+~$*
