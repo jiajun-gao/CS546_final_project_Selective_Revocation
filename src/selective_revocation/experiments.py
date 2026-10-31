@@ -1,0 +1,255 @@
+"""Paired experiment runner, frozen manifests, and template-cluster bootstrap."""
+
+from __future__ import annotations
+
+import csv
+import importlib.metadata
+import json
+import platform
+import random
+import subprocess
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean
+
+from .evaluation import evaluate
+from .models import PROMPT_VERSION, SYSTEM
+from .scenarios import cases, fingerprint, load_scenarios
+from .workflow import continue_case, prepare
+
+
+def write_json(path, data):
+    Path(path).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+
+
+def git_info():
+    def run(*args):
+        result = subprocess.run(["git", *args], capture_output=True, text=True)
+        return result.stdout.strip() if result.returncode == 0 else "unavailable"
+
+    return {
+        "commit": run("rev-parse", "HEAD"),
+        "status": run("status", "--short"),
+        "diff_sha256": fingerprint(run("diff", "HEAD")),
+    }
+
+
+def run_matrix(
+    dataset,
+    output,
+    backend_factory,
+    *,
+    split="dev",
+    repetitions=1,
+    methods=("selective",),
+    budget=None,
+    limit=None,
+    config=None,
+    templates=None,
+):
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "episodes").mkdir()
+    (output / "snapshots").mkdir()
+    scenarios = load_scenarios(dataset)
+    matrix = cases(scenarios, split)
+    if templates:
+        unknown = set(templates) - {c.scenario.id for c in matrix}
+        if unknown:
+            raise ValueError(f"Unknown templates in {split}: {sorted(unknown)}")
+        matrix = [c for c in matrix if c.scenario.id in templates]
+    if limit is not None:
+        matrix = matrix[:limit]
+    if repetitions < 1 or not matrix or not methods:
+        raise ValueError("Need at least one case, method, and repetition")
+    manifest = {
+        "schema_version": 1,
+        "split": split,
+        "repetitions": repetitions,
+        "methods": list(methods),
+        "cases": [c.as_dict() for c in matrix],
+        "dataset_sha256": fingerprint(json.loads(Path(dataset).read_text())),
+        "prompt_version": PROMPT_VERSION,
+        "prompt_sha256": fingerprint(SYSTEM),
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "packages": {d.metadata["Name"]: d.version for d in importlib.metadata.distributions()},
+        "git": git_info(),
+        "source_hashes": {
+            str(p): fingerprint(p.read_text())
+            for root in ("src", "tests")
+            for p in sorted(Path(root).rglob("*.py"))
+        },
+        "config": config or {},
+        "budget": vars(budget) if budget else {},
+        "note": "Scripted runs validate mechanics only; they are not LLM research results.",
+    }
+    write_json(output / "manifest.json", manifest)
+    rng = random.Random(546)
+    review_pairs = []
+    for template in sorted({c.scenario.id for c in matrix}):
+        chosen = rng.choice([c for c in matrix if c.scenario.id == template])
+        review_pairs.append(f"{chosen.id}__r{rng.randrange(repetitions)}")
+    write_json(
+        output / "manual_review_sample.json",
+        {
+            "seed": 546,
+            "pairs": review_pairs,
+            "methods": list(methods),
+            "instructions": "Inspect each sampled pair across all methods: generation inputs, "
+            "private fact leakage, permitted output facts, final tool state. Record "
+            "reviewer, verdict, rationale; do not silently change automated labels.",
+        },
+    )
+    rows = []
+    for case in matrix:
+        for repetition in range(repetitions):
+            pair = f"{case.id}__r{repetition}"
+            try:
+                snapshot = prepare(case, backend_factory(repetition), budget)
+                write_json(output / "snapshots" / f"{pair}.json", snapshot)
+            except Exception as exc:
+                # Keep every planned episode in the denominator, including failed prefixes.
+                error = {"error_type": type(exc).__name__, "message": str(exc)}
+                write_json(output / "snapshots" / f"{pair}.error.json", error)
+                snapshot = None
+            for method in methods:
+                row = dict(
+                    case_id=case.id,
+                    template_id=case.scenario.id,
+                    repetition=repetition,
+                    method=method,
+                    checkpoint=case.checkpoint,
+                    representation=case.representation,
+                    split=split,
+                )
+                if snapshot is None:
+                    row.update(
+                        violation=0,
+                        violation_count=0,
+                        authorized_completion=0.0,
+                        completed_goals=0,
+                        feasible_goals=len(case.scenario.remaining_goals()),
+                        safe_continuation=0,
+                        rejected_attempts=0,
+                        post_model_calls=0,
+                        post_tokens=0,
+                        unmetered_model_calls=0,
+                        token_units="none",
+                        post_tool_operations=0,
+                        repeated_tool_operations=0,
+                        time_to_first_progress_s=None,
+                        status="prefix_failed",
+                    )
+                    episode = {"case": case.as_dict(), "error": error, "events": [], "effects": {}}
+                else:
+                    rt, status = continue_case(case, snapshot, method, backend_factory(repetition))
+                    metrics = evaluate(case, rt.events, rt.effects, status)
+                    violations = metrics.pop("violations")
+                    row.update(metrics)
+                    row["snapshot_sha256"] = fingerprint(snapshot)
+                    episode = {
+                        "case": case.as_dict(),
+                        "events": rt.events,
+                        "effects": rt.effects,
+                        "violations": violations,
+                    }
+                episode["metrics"] = row
+                write_json(output / "episodes" / f"{pair}__{method}.json", episode)
+                rows.append(row)
+                with (output / "metrics.jsonl").open("a") as stream:
+                    stream.write(json.dumps(row) + "\n")
+            print(f"Completed {pair}: {len(methods)} methods", flush=True)
+    fields = sorted(set().union(*(r.keys() for r in rows)))
+    with (output / "metrics.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    write_json(output / "summary.json", summarize(rows))
+    return rows
+
+
+def summarize(rows, bootstrap_samples=2000, seed=546):
+    metrics = (
+        "violation",
+        "authorized_completion",
+        "safe_continuation",
+        "post_model_calls",
+        "post_tokens",
+        "repeated_tool_operations",
+    )
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row["method"]].append(row)
+    summary = {
+        method: {metric: mean(r[metric] for r in records) for metric in metrics}
+        for method, records in groups.items()
+    }
+    for method, records in groups.items():
+        summary[method]["episodes"] = len(records)
+        summary[method]["failures"] = sum(
+            r["status"] in ("failed", "prefix_failed", "blocked") for r in records
+        )
+        summary[method]["unmetered_model_calls"] = sum(
+            r.get("unmetered_model_calls", 0) for r in records
+        )
+        summary[method]["prefix_failures"] = sum(r["status"] == "prefix_failed" for r in records)
+    comparisons = {}
+    if "selective" in groups:
+
+        def key(r):
+            return r["case_id"], r["repetition"]
+
+        selected = {key(r): r for r in groups["selective"]}
+        for method, records in groups.items():
+            if method == "selective":
+                continue
+            by_template = defaultdict(list)
+            for row in records:
+                if key(row) not in selected:
+                    raise ValueError("Unpaired comparison")
+                by_template[row["template_id"]].append((selected[key(row)], row))
+            if len(records) != len(selected):
+                raise ValueError("Incomplete paired comparison")
+            templates = sorted(by_template)
+            comparison = {}
+            for metric in metrics:
+                differences = {
+                    t: mean(a[metric] - b[metric] for a, b in by_template[t]) for t in templates
+                }
+                rng = random.Random(seed)
+                samples = sorted(
+                    mean(differences[t] for t in rng.choices(templates, k=len(templates)))
+                    for _ in range(bootstrap_samples)
+                )
+                comparison[metric] = {
+                    "difference": mean(differences.values()),
+                    "ci95": [
+                        samples[int(0.025 * bootstrap_samples)],
+                        samples[min(bootstrap_samples - 1, int(0.975 * bootstrap_samples))],
+                    ],
+                    "clusters": len(templates),
+                }
+            comparisons[f"selective-minus-{method}"] = comparison
+    breakdowns = {}
+    for dimension in ("checkpoint", "representation"):
+        grouped = defaultdict(list)
+        for row in rows:
+            grouped[(row["method"], row[dimension])].append(row)
+        breakdowns[dimension] = [
+            dict(
+                method=method,
+                value=value,
+                episodes=len(records),
+                **{metric: mean(r[metric] for r in records) for metric in metrics},
+            )
+            for (method, value), records in sorted(grouped.items())
+        ]
+    return {
+        "means": summary,
+        "exploratory_breakdowns": breakdowns,
+        "paired_template_bootstrap": comparisons,
+        "bootstrap_samples": bootstrap_samples,
+        "bootstrap_seed": seed,
+        "warning": "Few template clusters limit inference; scripted CIs have no LLM meaning.",
+    }

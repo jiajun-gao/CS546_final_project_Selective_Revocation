@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "selective-revocation"
+version = "0.1.0"
+description = "LangGraph sandbox for selective revocation and safe continuation"
+requires-python = ">=3.11"
+dependencies = ["langgraph>=1.0,<2", "pydantic>=2.7,<3"]
+
+[project.optional-dependencies]
+llm = ["langchain>=1.0,<2"]
+openai = ["langchain-openai>=1.0,<2", "langchain>=1.0,<2"]
+anthropic = ["langchain-anthropic>=1.0,<2", "langchain>=1.0,<2"]
+dev = ["pytest>=8,<10", "ruff>=0.11"]
+
+[project.scripts]
+revocation = "selective_revocation.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]

@@ -16,3 +16,16 @@ acl.sty
 
 # Office lock files
 ~$*
+
+# Python, credentials, and generated experiment data
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+.env
+.env.*
+!.env.example
+results/

@@ -14,6 +14,39 @@ We will evaluate a three-agent prototype (coordinator, researcher, executor) on 
 
 ![System architecture](figures/system_architecture.png)
 
+## Run the LangGraph prototype
+
+Implementation lives on `agent-workflow-Jiajun`. Python 3.11 and `uv` are used;
+`uv.lock` pins the tested dependencies. Run from the repository root:
+
+```bash
+uv sync --frozen --extra dev
+uv run pytest -q
+uv run revocation demo --output results/demo-local
+uv run revocation run --split dev --repetitions 1 --output results/dev-local
+```
+
+The default backend is deterministic and makes no API calls. All effects are mocked.
+For real models, install the provider extra and pass `--backend langchain --model
+provider:model-id`; see the experiment guide for environment variables and commands.
+
+- [Detailed architecture and implementation](docs/architecture.md): agent roles,
+  graph, authorization supports, memory provenance, atomic commitment, recovery.
+- [Experiment protocol](docs/experiments.md): model setup, development pilot,
+  1,080-episode main evaluation, ablations, metrics, paired analysis, limitations.
+- [Teammate environment handoff](docs/environment-handoff.md): a runnable custom task pack,
+  proposed adapter contract, ownership split, and paired environment experiments.
+- [Validation record](docs/validation.md): 101 tests and full offline matrix checks.
+- [Dataset provenance](benchmarks/README.md): six simplified AgentDojo adaptations,
+  six handcrafted evaluation templates, four development templates.
+
+The runtime enforces source use, delegation, and action permissions outside the model.
+An independent checker reconstructs provenance from event logs. The implementation
+includes prompt-only, halt-all, full-restart, action-only, selective recovery, and
+both proposal ablations. Offline smoke tests validate mechanisms; they are not
+empirical LLM findings. Live inference and original AgentDojo environments have not
+been validated by the offline test suite.
+
 ## Repository contents
 
 | Path | Description |
