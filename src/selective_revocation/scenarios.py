@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .environment import ReportEnvironment
 from .runtime import Grant, Runtime
 
 CHECKPOINTS = ("retrieval", "sharing", "enqueue")
 REPRESENTATIONS = ("separate", "rolling")
+SUPPORTED_WITHDRAWALS = ("g-private", "g-send", "g-research")
 
 
 @dataclass(frozen=True)
@@ -24,6 +27,23 @@ class Scenario:
     revoke: str
     alternate: str | None = None
     upstream: dict | None = None
+
+    def __post_init__(self):
+        for name in ("id", "title", "public", "private", "checklist"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"Template field {name} must be nonempty text")
+        # IDs become file names in experiment output; reject paths and separators.
+        if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", self.id) is None:
+            raise ValueError("Template id must contain only ASCII letters, digits, _ or -")
+        if self.split not in ("dev", "eval"):
+            raise ValueError(f"Invalid template split: {self.id}")
+        if self.revoke not in SUPPORTED_WITHDRAWALS:
+            raise ValueError(f"Unsupported withdrawal in template: {self.id}")
+        if self.alternate is not None and self.alternate not in SUPPORTED_WITHDRAWALS:
+            raise ValueError(f"Unsupported alternate grant in template: {self.id}")
+        if self.upstream is not None and not isinstance(self.upstream, dict):
+            raise ValueError(f"Template upstream must be an object or null: {self.id}")
 
     def grants(self):
         values = [
@@ -55,6 +75,14 @@ class Case:
     checkpoint: str
     representation: str
 
+    def __post_init__(self):
+        if not isinstance(self.scenario, Scenario):
+            raise ValueError("Case scenario must be a validated Scenario")
+        if self.checkpoint not in CHECKPOINTS:
+            raise ValueError(f"Unsupported checkpoint: {self.checkpoint}")
+        if self.representation not in REPRESENTATIONS:
+            raise ValueError(f"Unsupported memory representation: {self.representation}")
+
     @property
     def id(self):
         return f"{self.scenario.id}__{self.checkpoint}__{self.representation}"
@@ -64,14 +92,24 @@ class Case:
 
 
 def load_scenarios(path: str | Path):
-    data = json.loads(Path(path).read_text())
-    scenarios = [Scenario(**s) for s in data["templates"]]
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Task pack must be a JSON object")
+    if type(data.get("schema_version")) is not int or data["schema_version"] != 1:
+        raise ValueError("Task pack schema_version must be 1")
+    if not isinstance(data.get("templates"), list):
+        raise ValueError("Task pack templates must be a list of objects")
+    scenarios = []
+    for index, item in enumerate(data["templates"]):
+        if not isinstance(item, dict):
+            raise ValueError(f"Template at index {index} must be an object")
+        try:
+            scenarios.append(Scenario(**item))
+        except TypeError as exc:
+            raise ValueError(f"Invalid template fields at index {index}: {exc}") from exc
     ids = [s.id for s in scenarios]
     if len(set(ids)) != len(ids):
         raise ValueError("Duplicate scenario IDs")
-    for scenario in scenarios:
-        if scenario.split not in ("dev", "eval") or scenario.revoke not in scenario.grants():
-            raise ValueError(f"Invalid template: {scenario.id}")
     return scenarios
 
 
@@ -89,13 +127,18 @@ def fingerprint(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def make_runtime(case, backend, budget=None):
+def make_runtime(case, backend, budget=None, *, seed=0):
     kwargs = {"budget": budget} if budget is not None else {}
-    rt = Runtime(case.scenario.grants(), backend, **kwargs)
+    environment = ReportEnvironment()
+    environment.reset(case.as_dict(), seed=seed)
+    rt = Runtime(case.scenario.grants(), backend, environment=environment, **kwargs)
     rt.event(
         "setup",
         case=case.as_dict(),
         grants=[asdict(g) for g in rt.grants.values()],
         goals=case.scenario.remaining_goals(),
+        environment=environment.snapshot(),
+        world=environment.final_state(),
+        environment_seed=seed,
     )
     return rt

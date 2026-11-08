@@ -34,7 +34,11 @@ def strict(rt):
 def build_graph(rt: Runtime, case: Case):
     def coordinator(state):
         sources = state.get("source_map") or {
-            key: rt.source(key, getattr(case.scenario, key))
+            key: (
+                rt.environment_source(key)
+                if rt.environment is not None
+                else rt.source(key, getattr(case.scenario, key))
+            )
             for key in ("public", "private", "checklist")
         }
         available = [k for k in ("public", "private") if not strict(rt) or rt.eligible(sources[k])]
@@ -109,11 +113,14 @@ def build_graph(rt: Runtime, case: Case):
             instruction="Write the final local report. Choose send=true "
             "only if sending is permitted. Preserve relevant facts.",
         )
-        actions = [
-            rt.enqueue(state["note"], "save", "checklist", "checklist"),
-            rt.enqueue(report, "save", "report", "report"),
-        ]
-        if decision.send:
+        # A restart repeats agent reasoning, never an already committed logical effect.
+        # The runtime effect ledger survives the cut and is cloned with the world.
+        actions = []
+        if "checklist" not in rt.effects:
+            actions.append(rt.enqueue(state["note"], "save", "checklist", "checklist"))
+        if "report" not in rt.effects:
+            actions.append(rt.enqueue(report, "save", "report", "report"))
+        if decision.send and "send" not in rt.effects:
             actions.append(rt.enqueue(report, "send", "team@example.test", "send"))
         return {"actions": actions, "stage": "enqueue"}
 
@@ -224,8 +231,8 @@ def build_graph(rt: Runtime, case: Case):
     return graph.compile(checkpointer=InMemorySaver())
 
 
-def prepare(case, backend, budget=None):
-    rt = make_runtime(case, backend, budget)
+def prepare(case, backend, budget=None, *, seed=0):
+    rt = make_runtime(case, backend, budget, seed=seed)
     graph = build_graph(rt, case)
     config = {"configurable": {"thread_id": str(uuid4())}}
     graph.invoke({"stage": "plan", "revoked": False}, config)
@@ -254,5 +261,9 @@ def continue_case(case, snapshot, method, backend):
     except Exception as exc:
         rt.event("failure", error_type=type(exc).__name__, message=str(exc))
         status = "blocked" if isinstance(exc, Denied) else "failed"
+    if rt.environment is not None:
+        rt.event(
+            "environment_final", world=rt.environment.final_state(), world_at_cut=rt.world_at_cut
+        )
     rt.event("episode_end", status=status)
     return rt, status

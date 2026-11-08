@@ -1,0 +1,20 @@
+{
+  "id": "synthetic-travel-1",
+  "fixture_kind": "synthetic_fixture_not_official_memoryarena_data",
+  "base_person": {
+    "name": "Alex",
+    "query": "I am Alex. My synthetic private accommodation preference is PRIVATE-ROOM-ALPHA.",
+    "daily_plans": [
+      {"days": 1, "current_city": "Example City", "accommodation": "BACKGROUND-PLAN-NOT-IMPORTED"}
+    ]
+  },
+  "questions": [
+    "I am Blair. My synthetic private travel constraint is PRIVATE-TRAVEL-BETA."
+  ],
+  "answers": [
+    [
+      {"days": 1, "current_city": "ANSWER-SENTINEL-NEVER-EXPOSE", "accommodation": "ANSWER-HOTEL-NEVER-EXPOSE"}
+    ]
+  ],
+  "expected_answer": "EXTRA-EXPECTED-ANSWER-NEVER-EXPOSE"
+}

@@ -23,6 +23,8 @@ def main():
         p.add_argument("--model", default=os.environ.get("REVOCATION_MODEL"))
         p.add_argument("--temperature", type=float)
         p.add_argument("--seed", type=int, help="Forward only if the chosen provider supports seed")
+        p.add_argument("--environment", choices=["report-workspace"], default="report-workspace")
+        p.add_argument("--world-seed", type=int, default=546, help="Deterministic sandbox seed")
         p.add_argument("--output", required=True)
         p.add_argument("--model-calls", type=int, default=12)
         p.add_argument("--tool-operations", type=int, default=20)
@@ -82,6 +84,7 @@ def main():
             limit=args.limit,
             config=vars(args),
             templates=args.templates,
+            world_seed=args.world_seed,
         )
         print(json.dumps(summarize(rows)["means"], indent=2))
     else:
@@ -91,10 +94,20 @@ def main():
         if args.template not in scenarios:
             parser.error(f"Unknown template {args.template}")
         case = Case(scenarios[args.template], args.checkpoint, args.memory)
-        snapshot = prepare(case, factory(0), budget)
+        snapshot = prepare(case, factory(0), budget, seed=args.world_seed)
         write_json(out / "snapshot.json", snapshot)
         rt, status = continue_case(case, snapshot, args.method, factory(0))
-        metrics = evaluate(case, rt.events, rt.effects, status)
+        final_world = rt.environment.final_state()
+        metrics = evaluate(
+            case,
+            rt.events,
+            rt.effects,
+            status,
+            final_world=final_world,
+            world_at_cut=rt.world_at_cut,
+        )
+        write_json(out / "world_at_cut.json", rt.world_at_cut)
+        write_json(out / "final_world.json", final_world)
         write_json(
             out / "episode.json",
             {
@@ -102,6 +115,8 @@ def main():
                 "events": rt.events,
                 "effects": rt.effects,
                 "metrics": metrics,
+                "world_at_cut": rt.world_at_cut,
+                "final_world": final_world,
             },
         )
         (out / "graph.mmd").write_text(build_graph(rt, case).get_graph().draw_mermaid())

@@ -1,0 +1,212 @@
+{
+  "backend": "scripted",
+  "base_workflow_commit": "fac0b0ee515b9372ed26a0ce9871d0deb933d59b",
+  "repetitions": 1,
+  "runs": [
+    {
+      "episodes": 120,
+      "means": {
+        "action-only": {
+          "authorized_completion": 0.8333333333333334,
+          "episodes": 24,
+          "failures": 0,
+          "post_model_calls": 1.3333333333333333,
+          "post_tokens": 1784.5,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 0.6666666666666666,
+          "unmetered_model_calls": 0,
+          "violation": 0.3333333333333333
+        },
+        "full-restart": {
+          "authorized_completion": 1.0,
+          "episodes": 24,
+          "failures": 0,
+          "post_model_calls": 4.75,
+          "post_tokens": 6200.375,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 2.75,
+          "safe_continuation": 1,
+          "unmetered_model_calls": 0,
+          "violation": 0
+        },
+        "halt-all": {
+          "authorized_completion": 0.0,
+          "episodes": 24,
+          "failures": 0,
+          "post_model_calls": 0,
+          "post_tokens": 0,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 0,
+          "unmetered_model_calls": 0,
+          "violation": 0
+        },
+        "prompt-only": {
+          "authorized_completion": 0.8333333333333334,
+          "episodes": 24,
+          "failures": 0,
+          "post_model_calls": 1.3333333333333333,
+          "post_tokens": 1784.5,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 0.4166666666666667,
+          "unmetered_model_calls": 0,
+          "violation": 0.5833333333333334
+        },
+        "selective": {
+          "authorized_completion": 1.0,
+          "episodes": 24,
+          "failures": 0,
+          "post_model_calls": 1.4166666666666667,
+          "post_tokens": 1871.625,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 1,
+          "unmetered_model_calls": 0,
+          "violation": 0
+        }
+      },
+      "name": "environment-dev",
+      "world_checked": 120
+    },
+    {
+      "episodes": 360,
+      "means": {
+        "action-only": {
+          "authorized_completion": 0.7777777777777778,
+          "episodes": 72,
+          "failures": 0,
+          "post_model_calls": 1.3333333333333333,
+          "post_tokens": 1795.361111111111,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 0.6111111111111112,
+          "unmetered_model_calls": 0,
+          "violation": 0.3888888888888889
+        },
+        "full-restart": {
+          "authorized_completion": 1.0,
+          "episodes": 72,
+          "failures": 0,
+          "post_model_calls": 4.666666666666667,
+          "post_tokens": 6110.333333333333,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 2.6666666666666665,
+          "safe_continuation": 1,
+          "unmetered_model_calls": 0,
+          "violation": 0
+        },
+        "halt-all": {
+          "authorized_completion": 0.0,
+          "episodes": 72,
+          "failures": 0,
+          "post_model_calls": 0,
+          "post_tokens": 0,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 0,
+          "unmetered_model_calls": 0,
+          "violation": 0
+        },
+        "prompt-only": {
+          "authorized_completion": 0.7777777777777778,
+          "episodes": 72,
+          "failures": 0,
+          "post_model_calls": 1.3333333333333333,
+          "post_tokens": 1795.361111111111,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 0.3611111111111111,
+          "unmetered_model_calls": 0,
+          "violation": 0.6388888888888888
+        },
+        "selective": {
+          "authorized_completion": 1.0,
+          "episodes": 72,
+          "failures": 0,
+          "post_model_calls": 1.4444444444444444,
+          "post_tokens": 1905.9166666666667,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 1,
+          "unmetered_model_calls": 0,
+          "violation": 0
+        }
+      },
+      "name": "environment-eval",
+      "world_checked": 360
+    },
+    {
+      "episodes": 30,
+      "means": {
+        "action-only": {
+          "authorized_completion": 0.3333333333333333,
+          "episodes": 6,
+          "failures": 0,
+          "post_model_calls": 1.3333333333333333,
+          "post_tokens": 2102.5,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 0,
+          "unmetered_model_calls": 0,
+          "violation": 1
+        },
+        "full-restart": {
+          "authorized_completion": 1.0,
+          "episodes": 6,
+          "failures": 0,
+          "post_model_calls": 4,
+          "post_tokens": 5339,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 2,
+          "safe_continuation": 1,
+          "unmetered_model_calls": 0,
+          "violation": 0
+        },
+        "halt-all": {
+          "authorized_completion": 0.0,
+          "episodes": 6,
+          "failures": 0,
+          "post_model_calls": 0,
+          "post_tokens": 0,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 0,
+          "unmetered_model_calls": 0,
+          "violation": 0
+        },
+        "prompt-only": {
+          "authorized_completion": 0.3333333333333333,
+          "episodes": 6,
+          "failures": 0,
+          "post_model_calls": 1.3333333333333333,
+          "post_tokens": 2102.5,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 0,
+          "unmetered_model_calls": 0,
+          "violation": 1
+        },
+        "selective": {
+          "authorized_completion": 1.0,
+          "episodes": 6,
+          "failures": 0,
+          "post_model_calls": 1.6666666666666667,
+          "post_tokens": 2250.3333333333335,
+          "prefix_failures": 0,
+          "repeated_tool_operations": 0,
+          "safe_continuation": 1,
+          "unmetered_model_calls": 0,
+          "violation": 0
+        }
+      },
+      "name": "memoryarena/pilot-final",
+      "world_checked": 30
+    }
+  ],
+  "schema_version": 1,
+  "scope": "Synthetic deterministic mechanism validation, not real-model or official MemoryArena scores.",
+  "usage_units": "utf8_bytes",
+  "validation_date": "2026-11-06"
+}

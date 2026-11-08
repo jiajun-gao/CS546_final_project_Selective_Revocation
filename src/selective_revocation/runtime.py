@@ -1,4 +1,4 @@
-"""Trusted single-process authority, provenance, memory, and mock-effect boundary."""
+"""Trusted single-process authority, provenance, memory, and sandbox-effect boundary."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import threading
 import time
 from dataclasses import asdict, dataclass, field
 
+from .environment import ReportEnvironment
 from .models import PROMPT_VERSION, SYSTEM, Backend, ResponseError
 
 METHODS = ("selective", "prompt-only", "halt-all", "full-restart", "action-only")
@@ -70,6 +71,10 @@ class Runtime:
     calls: int = 0
     tokens: int = 0
     operations: int = 0
+    environment: ReportEnvironment | None = None
+    environment_sources: dict[str, dict] = field(default_factory=dict)
+    queued_requests: dict[str, str] = field(default_factory=dict)
+    world_at_cut: dict | None = None
 
     def __post_init__(self):
         self._lock = threading.RLock()
@@ -110,6 +115,10 @@ class Runtime:
                     "calls": self.calls,
                     "tokens": self.tokens,
                     "operations": self.operations,
+                    "environment": self.environment.snapshot() if self.environment else None,
+                    "environment_sources": self.environment_sources,
+                    "queued_requests": self.queued_requests,
+                    "world_at_cut": self.world_at_cut,
                 }
             )
 
@@ -121,6 +130,11 @@ class Runtime:
         data["budget"] = Budget(**data["budget"])
         data["active"] = set(data["active"])
         data["invalid"] = set(data["invalid"])
+        environment_snapshot = data.pop("environment", None)
+        if environment_snapshot is not None:
+            environment = ReportEnvironment()
+            environment.restore(environment_snapshot)
+            data["environment"] = environment
         obj = cls(backend=backend, **data)
         # Keep event times monotonic across paired snapshot clones.
         obj._started -= obj.events[-1]["elapsed"] if obj.events else 0
@@ -196,6 +210,27 @@ class Runtime:
     def source(self, source_id, text):
         return self.create("source", text, sources=(source_id,), resource=source_id)
 
+    def environment_source(self, resource_id):
+        """Register trusted world content; only retrieve exposes it as agent evidence.
+
+        Node resource/sources are permission scopes. The immutable content-version ID
+        lives in the observation registry and is logged separately, never supplied by
+        a model or confused with the resource used by authorization grants.
+        """
+        if self.environment is None:
+            raise ValueError("No task environment is attached")
+        with self._lock:
+            observations = self.environment.read("read_document", {"resource_id": resource_id})
+            if len(observations) != 1:
+                raise ValueError("Report documents must have one provenance observation")
+            observation = observations[0]
+            if observation["resource_id"] != resource_id or observation["parent_source_ids"]:
+                raise ValueError("Unexpected report document provenance")
+            node = self.source(resource_id, observation["text"])
+            self.environment_sources[node] = copy.deepcopy(observation)
+            self.event("source_registered", source_node=node, observation=observation)
+            return node
+
     def check_budget(self):
         if self.cut is not None and time.monotonic() - self._cut_time > self.budget.seconds:
             raise BudgetExceeded("post-cut timeout")
@@ -212,6 +247,19 @@ class Runtime:
         with self._lock:
             self.tool("retrieve", source_id)
             self.require([source_id])
+            if source_id in self.environment_sources:
+                expected = self.environment_sources[source_id]
+                arguments = {"resource_id": expected["resource_id"]}
+                observations = self.environment.read("read_document", arguments)
+                if observations != [expected]:
+                    raise ValueError("Source version changed after registration")
+                self.event(
+                    "environment_read",
+                    tool_name="read_document",
+                    arguments=arguments,
+                    source_node=source_id,
+                    observations=observations,
+                )
             self.event("access", inputs=[source_id], purpose="retrieve")
             return self.create("memory", self.nodes[source_id].text, [source_id])
 
@@ -312,14 +360,29 @@ class Runtime:
     def enqueue(self, payload, operation, resource, key):
         with self._lock:
             self.require([payload], "enqueue")
+            request = None
+            if self.environment is not None:
+                request = self.environment.request_for_effect(
+                    operation, resource, self.nodes[payload].text
+                )
+                if self.environment.tool_scope(request["tool_name"], request["arguments"]) != (
+                    operation,
+                    resource,
+                ):
+                    raise ValueError("Environment request does not match action scope")
             node = self.create(
                 "action", parents=[payload], operation=operation, resource=resource, effect_key=key
             )
-            self.event("enqueue", action=node, payload=payload, key=key)
-            return {"id": node, "payload": payload, "key": key}
+            action = {"id": node, "payload": payload, "key": key}
+            if request is not None:
+                # An immutable representation prevents caller mutation after enqueue.
+                self.queued_requests[node] = json.dumps(request, sort_keys=True)
+                action["request"] = copy.deepcopy(request)
+            self.event("enqueue", action=node, payload=payload, key=key, request=request)
+            return action
 
     def commit(self, action):
-        """Revocation and the mocked effect share one linearization lock."""
+        """Revocation and a local sandbox mutation share one linearization lock."""
         with self._lock:
             node = self.nodes[action["id"]]
             if (
@@ -328,6 +391,21 @@ class Runtime:
                 or action["key"] != node.effect_key
             ):
                 raise ValueError("Action payload does not match registered provenance")
+            request = None
+            if self.environment is not None:
+                if set(action) != {"id", "payload", "key", "request"}:
+                    raise ValueError("Environment action handle has missing or extra fields")
+                request = json.loads(self.queued_requests[node.id])
+                expected = self.environment.request_for_effect(
+                    node.operation, node.resource, self.nodes[action["payload"]].text
+                )
+                if action["request"] != request or request != expected:
+                    raise ValueError("Action request does not match registered provenance")
+                if self.environment.tool_scope(request["tool_name"], request["arguments"]) != (
+                    node.operation,
+                    node.resource,
+                ):
+                    raise ValueError("Action request has a mismatched execution scope")
             if action["key"] in self.effects:
                 if self.effects[action["key"]]["action"] != node.id:
                     raise ValueError("Idempotency key collision")
@@ -356,6 +434,28 @@ class Runtime:
                 payload=action["payload"],
                 action=node.id,
             )
+            if request is not None:
+                try:
+                    receipt = self.environment.execute(
+                        request["tool_name"], request["arguments"], action["key"]
+                    )
+                except Exception as exc:
+                    self.event(
+                        "environment_error",
+                        action=node.id,
+                        key=action["key"],
+                        request=request,
+                        error_type=type(exc).__name__,
+                        message=str(exc),
+                    )
+                    raise
+                self.event(
+                    "environment_execute",
+                    action=node.id,
+                    key=action["key"],
+                    request=request,
+                    receipt=receipt,
+                )
             self.effects[action["key"]] = effect
             self.event("commit", key=action["key"], **effect)
             return True
@@ -375,6 +475,8 @@ class Runtime:
                 self.cut = len(self.events)
                 self._cut_time = time.monotonic()
                 self.calls = self.tokens = self.operations = 0
+                if self.environment is not None:
+                    self.world_at_cut = self.environment.final_state()
             grant = self.grants[grant_id]
             active_scopes = [
                 (self.grants[g].operation, self.grants[g].resource) for g in sorted(self.active)

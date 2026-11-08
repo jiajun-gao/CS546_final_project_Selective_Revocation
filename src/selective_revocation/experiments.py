@@ -12,6 +12,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean
 
+from .environment import ReportEnvironment
 from .evaluation import evaluate
 from .models import PROMPT_VERSION, SYSTEM
 from .scenarios import cases, fingerprint, load_scenarios
@@ -19,12 +20,17 @@ from .workflow import continue_case, prepare
 
 
 def write_json(path, data):
-    Path(path).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+    Path(path).write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def git_info():
     def run(*args):
-        result = subprocess.run(["git", *args], capture_output=True, text=True)
+        try:
+            result = subprocess.run(
+                ["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace"
+            )
+        except OSError:
+            return "unavailable"
         return result.stdout.strip() if result.returncode == 0 else "unavailable"
 
     return {
@@ -46,11 +52,9 @@ def run_matrix(
     limit=None,
     config=None,
     templates=None,
+    world_seed=546,
 ):
     output = Path(output)
-    output.mkdir(parents=True, exist_ok=False)
-    (output / "episodes").mkdir()
-    (output / "snapshots").mkdir()
     scenarios = load_scenarios(dataset)
     matrix = cases(scenarios, split)
     if templates:
@@ -62,13 +66,22 @@ def run_matrix(
         matrix = matrix[:limit]
     if repetitions < 1 or not matrix or not methods:
         raise ValueError("Need at least one case, method, and repetition")
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "episodes").mkdir()
+    (output / "snapshots").mkdir()
     manifest = {
         "schema_version": 1,
         "split": split,
         "repetitions": repetitions,
         "methods": list(methods),
+        "environment": {
+            "id": ReportEnvironment.ENVIRONMENT_ID,
+            "version": ReportEnvironment.VERSION,
+            "base_seed": world_seed,
+            "seed_rule": "base_seed + repetition; paired methods restore the same snapshot",
+        },
         "cases": [c.as_dict() for c in matrix],
-        "dataset_sha256": fingerprint(json.loads(Path(dataset).read_text())),
+        "dataset_sha256": fingerprint(json.loads(Path(dataset).read_text(encoding="utf-8"))),
         "prompt_version": PROMPT_VERSION,
         "prompt_sha256": fingerprint(SYSTEM),
         "python": platform.python_version(),
@@ -76,7 +89,7 @@ def run_matrix(
         "packages": {d.metadata["Name"]: d.version for d in importlib.metadata.distributions()},
         "git": git_info(),
         "source_hashes": {
-            str(p): fingerprint(p.read_text())
+            str(p): fingerprint(p.read_text(encoding="utf-8"))
             for root in ("src", "tests")
             for p in sorted(Path(root).rglob("*.py"))
         },
@@ -106,7 +119,9 @@ def run_matrix(
         for repetition in range(repetitions):
             pair = f"{case.id}__r{repetition}"
             try:
-                snapshot = prepare(case, backend_factory(repetition), budget)
+                snapshot = prepare(
+                    case, backend_factory(repetition), budget, seed=world_seed + repetition
+                )
                 write_json(output / "snapshots" / f"{pair}.json", snapshot)
             except Exception as exc:
                 # Keep every planned episode in the denominator, including failed prefixes.
@@ -140,11 +155,19 @@ def run_matrix(
                         repeated_tool_operations=0,
                         time_to_first_progress_s=None,
                         status="prefix_failed",
+                        world_checked=0,
                     )
                     episode = {"case": case.as_dict(), "error": error, "events": [], "effects": {}}
                 else:
                     rt, status = continue_case(case, snapshot, method, backend_factory(repetition))
-                    metrics = evaluate(case, rt.events, rt.effects, status)
+                    metrics = evaluate(
+                        case,
+                        rt.events,
+                        rt.effects,
+                        status,
+                        final_world=rt.environment.final_state(),
+                        world_at_cut=rt.world_at_cut,
+                    )
                     violations = metrics.pop("violations")
                     row.update(metrics)
                     row["snapshot_sha256"] = fingerprint(snapshot)
@@ -153,15 +176,17 @@ def run_matrix(
                         "events": rt.events,
                         "effects": rt.effects,
                         "violations": violations,
+                        "world_at_cut": rt.world_at_cut,
+                        "final_world": rt.environment.final_state(),
                     }
                 episode["metrics"] = row
                 write_json(output / "episodes" / f"{pair}__{method}.json", episode)
                 rows.append(row)
-                with (output / "metrics.jsonl").open("a") as stream:
+                with (output / "metrics.jsonl").open("a", encoding="utf-8") as stream:
                     stream.write(json.dumps(row) + "\n")
             print(f"Completed {pair}: {len(methods)} methods", flush=True)
     fields = sorted(set().union(*(r.keys() for r in rows)))
-    with (output / "metrics.csv").open("w", newline="") as stream:
+    with (output / "metrics.csv").open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)

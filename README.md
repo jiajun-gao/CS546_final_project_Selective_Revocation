@@ -16,8 +16,10 @@ We will evaluate a three-agent prototype (coordinator, researcher, executor) on 
 
 ## Run the LangGraph prototype
 
-Implementation lives on `agent-workflow-Jiajun`. Python 3.11 and `uv` are used;
-`uv.lock` pins the tested dependencies. Run from the repository root:
+The task environment extends the workflow from `agent-workflow-Jiajun`.
+The original Python 3.11 / `uv` setup is retained; `requirements-tested.txt`
+also records the Python 3.14 Windows environment used for the new validation.
+Run from the repository root:
 
 ```bash
 uv sync --frozen --extra dev
@@ -30,13 +32,24 @@ The default backend is deterministic and makes no API calls. All effects are moc
 For real models, install the provider extra and pass `--backend langchain --model
 provider:model-id`; see the experiment guide for environment variables and commands.
 
+The integrated `report-workspace` environment provides versioned source documents,
+saved reports, an in-memory outbox, idempotent receipts, isolated JSON snapshots,
+and independent final-state checks. All five methods use this same environment.
+`demo` also writes `world_at_cut.json` and `final_world.json` for direct inspection.
+
+- [中文上手与原理说明](docs/task-environment-zh.md)
+- [Task environment validation](docs/task-environment-validation.md)
+- [Branch comparison and integration handoff](docs/environment-branch-comparison.md)
+- [Optional MemoryArena data adapter](docs/memoryarena.md): an explicit report-task
+  adaptation, not the official multi-session MemoryArena environment or scorer.
+
 - [Detailed architecture and implementation](docs/architecture.md): agent roles,
   graph, authorization supports, memory provenance, atomic commitment, recovery.
 - [Experiment protocol](docs/experiments.md): model setup, development pilot,
   1,080-episode main evaluation, ablations, metrics, paired analysis, limitations.
 - [Teammate environment handoff](docs/environment-handoff.md): a runnable custom task pack,
-  proposed adapter contract, ownership split, and paired environment experiments.
-- [Validation record](docs/validation.md): 101 tests and full offline matrix checks.
+  implemented report adapter, ownership split, and future environment extensions.
+- [Original workflow validation](docs/validation.md): the earlier workflow test record.
 - [Dataset provenance](benchmarks/README.md): six simplified AgentDojo adaptations,
   six handcrafted evaluation templates, four development templates.
 
