@@ -12,7 +12,7 @@ neither environment branch should claim that shared baseline as newly implemente
 | `agent-workflow-Jiajun` | `fac0b0ee515b9372ed26a0ce9871d0deb933d59b` | Shared workflow, runtime and original evaluator |
 | `codex/memoryarena-tool-adapter` | `fd6a85406ae20fe9bf13dbeb888806d535f8c47d` | Three added files under `integrations/` |
 | `test-environment` | `f9b392f78fa0f815df4e8d560ad65f46e8955667` | Identical to `main` at review time; no additional environment code |
-| `codex/task-environment-stateful` | This branch, based on `fac0b0e` | Stateful report sandbox, workflow integration, state oracle and offline input conversion |
+| `DYC/task-environment-stateful` | This branch, based on `fac0b0e` | Stateful report sandbox, workflow integration, state oracle and offline input conversion |
 
 The adapter head's author and committer timestamps are 2026-11-07 00:16:04 at UTC−06.
 The old environment branch points to a commit dated 2026-10-06. These are commit

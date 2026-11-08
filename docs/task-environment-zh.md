@@ -2,7 +2,7 @@
 
 这部分工作的交付是一个已经接入队友 LangGraph 流程的本地任务沙盒。它提供资料、读取工具、保存和模拟发送工具、可恢复的世界状态，以及独立任务判分。现在可以完整执行“先读取和分享资料，中途撤销权限，再继续剩余任务”的实验。所有发送均写入沙盒发件箱，不连接真实邮箱。
 
-代码基于队友 `agent-workflow-Jiajun` 分支的 `fac0b0ee515b9372ed26a0ce9871d0deb933d59b`，交接分支为 `codex/task-environment-stateful`。既有 proposal、12 个评测模板和 4 个开发模板保留；新增的是环境实现、运行时接入、独立世界状态审计和 MemoryArena 数据转换入口。与另一位环境负责人的工作比较见 [分支比较与协作建议](environment-branch-comparison.md)。
+代码基于队友 `agent-workflow-Jiajun` 分支的 `fac0b0ee515b9372ed26a0ce9871d0deb933d59b`，交接分支为 `DYC/task-environment-stateful`。既有 proposal、12 个评测模板和 4 个开发模板保留；新增的是环境实现、运行时接入、独立世界状态审计和 MemoryArena 数据转换入口。与另一位环境负责人的工作比较见 [分支比较与协作建议](environment-branch-comparison.md)。
 
 ## 你的任务在整个项目中的位置
 
