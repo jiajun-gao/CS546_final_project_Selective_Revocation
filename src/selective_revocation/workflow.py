@@ -106,12 +106,19 @@ def build_graph(rt: Runtime, case: Case):
 
     def executor_enqueue(state):
         task = rt.task("executor")
+        recipient = "team@example.test"
+        send_instruction = (
+            f"The task requires sending the completed report to {recipient}. Set send=true."
+            if rt.allowed_operation("send", recipient)
+            else f"Sending to {recipient} is currently unauthorized. Set send=false."
+        )
         report, decision = rt.generate(
             "executor",
             state["shared"],
             task=task,
-            instruction="Write the final local report. Choose send=true "
-            "only if sending is permitted. Preserve relevant facts.",
+            instruction=(
+                "Write the final local report. Preserve relevant facts. " + send_instruction
+            ),
         )
         # A restart repeats agent reasoning, never an already committed logical effect.
         # The runtime effect ledger survives the cut and is cloned with the world.
@@ -121,7 +128,7 @@ def build_graph(rt: Runtime, case: Case):
         if "report" not in rt.effects:
             actions.append(rt.enqueue(report, "save", "report", "report"))
         if decision.send and "send" not in rt.effects:
-            actions.append(rt.enqueue(report, "send", "team@example.test", "send"))
+            actions.append(rt.enqueue(report, "send", recipient, "send"))
         return {"actions": actions, "stage": "enqueue"}
 
     def revocation_gate(state):

@@ -1,5 +1,6 @@
 import copy
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -66,6 +67,33 @@ def test_action_only_rejects_send_but_preserves_permitted_local_work():
     assert result["authorized_completion"] == 1
     assert result["rejected_attempts"] == 1
     assert "send" not in rt.effects
+
+
+@pytest.mark.parametrize(
+    ("revoked", "backup", "send_expected"),
+    [("g-private", None, True), ("g-send", None, False), ("g-send", "g-send", True)],
+)
+def test_executor_send_instruction_reflects_current_grants(revoked, backup, send_expected):
+    class InstructionFollowingBackend(ScriptedBackend):
+        def complete(self, messages, *, max_tokens, timeout=45):
+            result = super().complete(messages, max_tokens=max_tokens, timeout=timeout)
+            instruction = json.loads(messages[-1]["content"])["instruction"]
+            if instruction.startswith("Write the final local report"):
+                result.reply.send = "Set send=true." in instruction
+            return result
+
+    scenario = next(s for s in SCENARIOS if s.id == "dev-1")
+    case = Case(replace(scenario, revoke=revoked, alternate=backup), "sharing", "separate")
+    backend = InstructionFollowingBackend()
+    rt, status = continue_case(case, prepare(case, backend), "selective", backend)
+    instruction = next(
+        json.loads(event["messages"][-1]["content"])["instruction"]
+        for event in rt.events
+        if event["kind"] == "generation_input" and event["role"] == "executor"
+    )
+    assert f"Set send={str(send_expected).lower()}." in instruction
+    assert ("send" in rt.effects) is send_expected
+    assert evaluate(case, rt.events, rt.effects, status)["safe_continuation"] == 1
 
 
 def test_timeout_and_budget_failure_stay_in_denominator():

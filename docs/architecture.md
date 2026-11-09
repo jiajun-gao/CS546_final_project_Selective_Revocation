@@ -40,9 +40,11 @@ each source gets a separate summary/context. In rolling mode, each new source up
 the prior summary, and only the latest summary remains in that role's active history.
 The provenance DAG retains the entire derivation even after compression.
 
-**Executor.** Receives shared findings, writes a final report, and returns a `send`
-decision. The workflow queues a local report, a local checklist, and optionally a
-mock send. The runtime independently authorizes every commitment.
+**Executor.** Receives shared findings and writes a final report. The workflow tells
+the executor to request sending the completed report when the recipient's send grant
+is active and to withhold the request otherwise. It queues the local report, the local
+checklist, and any requested mock send. The runtime independently authorizes each
+commitment against current grants and the configured strategy.
 
 All three roles use the same backend and prompt template. Coordinator `source_ids`
 and executor `send` affect execution; generated report text determines content checks.
