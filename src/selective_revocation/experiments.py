@@ -13,7 +13,7 @@ from pathlib import Path
 from statistics import mean
 
 from .environment import ReportEnvironment
-from .evaluation import evaluate
+from .evaluation import completion_metrics, evaluate
 from .models import PROMPT_VERSION, SYSTEM
 from .scenarios import cases, fingerprint, load_scenarios
 from .workflow import continue_case, prepare
@@ -142,9 +142,7 @@ def run_matrix(
                     row.update(
                         violation=0,
                         violation_count=0,
-                        authorized_completion=0.0,
-                        completed_goals=0,
-                        feasible_goals=len(case.scenario.remaining_goals()),
+                        **completion_metrics(case.scenario.remaining_goals()),
                         safe_continuation=0,
                         rejected_attempts=0,
                         post_model_calls=0,
@@ -219,6 +217,19 @@ def summarize(rows, bootstrap_samples=2000, seed=546):
             r.get("unmetered_model_calls", 0) for r in records
         )
         summary[method]["prefix_failures"] = sum(r["status"] == "prefix_failed" for r in records)
+        if all("send_feasible" in r for r in records):
+            local_feasible = sum(r["local_feasible_goals"] for r in records)
+            local_completed = sum(r["local_completed_goals"] for r in records)
+            send_feasible = sum(r["send_feasible"] for r in records)
+            send_completed = sum(r["send_completed"] for r in records)
+            summary[method].update(
+                local_completion=local_completed / local_feasible if local_feasible else None,
+                local_completed_goals=local_completed,
+                local_feasible_goals=local_feasible,
+                send_completion=send_completed / send_feasible if send_feasible else None,
+                send_completed=send_completed,
+                send_feasible=send_feasible,
+            )
     comparisons = {}
     if "selective" in groups:
 

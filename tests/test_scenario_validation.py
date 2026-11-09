@@ -1,7 +1,6 @@
 """Reject unsupported task specifications before they reach the workflow or paths."""
 
 import json
-from dataclasses import asdict
 
 import pytest
 
@@ -107,7 +106,7 @@ def test_utf8_extra_pack_metadata_and_supported_grants_are_preserved(tmp_path):
             "provenance": {"adaptation": "MemoryArena task shape only"},
         },
     )
-    assert [asdict(s) for s in loaded] == specs
+    assert [s.as_dict() for s in loaded] == specs
 
 
 @pytest.mark.parametrize(

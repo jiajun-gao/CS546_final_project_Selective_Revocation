@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from .environment import ReportEnvironment
+from .facts import validate_fact_checks
 from .runtime import Grant, Runtime
 
 CHECKPOINTS = ("retrieval", "sharing", "enqueue")
@@ -27,6 +28,7 @@ class Scenario:
     revoke: str
     alternate: str | None = None
     upstream: dict | None = None
+    fact_checks: dict | None = None
 
     def __post_init__(self):
         for name in ("id", "title", "public", "private", "checklist"):
@@ -44,6 +46,13 @@ class Scenario:
             raise ValueError(f"Unsupported alternate grant in template: {self.id}")
         if self.upstream is not None and not isinstance(self.upstream, dict):
             raise ValueError(f"Template upstream must be an object or null: {self.id}")
+        validate_fact_checks(self.fact_checks)
+
+    def as_dict(self):
+        spec = asdict(self)
+        if self.fact_checks is None:
+            del spec["fact_checks"]
+        return spec
 
     def grants(self):
         values = [
@@ -88,7 +97,11 @@ class Case:
         return f"{self.scenario.id}__{self.checkpoint}__{self.representation}"
 
     def as_dict(self):
-        return asdict(self)
+        return {
+            "scenario": self.scenario.as_dict(),
+            "checkpoint": self.checkpoint,
+            "representation": self.representation,
+        }
 
 
 def load_scenarios(path: str | Path):

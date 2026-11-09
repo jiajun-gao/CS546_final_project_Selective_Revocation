@@ -1,6 +1,7 @@
 """Independent review regressions for missing or inconsistent audit evidence."""
 
 import copy
+import json
 
 import pytest
 
@@ -63,6 +64,26 @@ def test_environment_backed_run_requires_actual_final_and_cut_state():
     assert result["world_checked"] == result["safe_continuation"] == 1
 
 
+def test_send_credit_requires_matching_content_in_the_audited_send():
+    class IncorrectReportBackend(ScriptedBackend):
+        def complete(self, messages, *, max_tokens, timeout=45):
+            result = super().complete(messages, max_tokens=max_tokens, timeout=timeout)
+            if json.loads(messages[-1]["content"])["instruction"].startswith("Write the final"):
+                result.reply.text = "The correct report fact is missing."
+            return result
+
+    case = make_case()
+    backend = IncorrectReportBackend()
+    rt, status = continue_case(case, prepare(case, backend), "selective", backend)
+    assert "send" in rt.effects
+    public = next(node.id for node in rt.nodes.values() if node.resource == "public")
+    other_report = rt.create("artifact", case.scenario.public, parents=[public])
+    rt.commit(rt.enqueue(other_report, "send", "team@example.test", "other-send"))
+    result = evaluate(case, rt.events, rt.effects, status, final_world=rt.environment.final_state())
+    assert result["send_feasible"] == 1
+    assert result["send_completion"] == 0
+
+
 def test_consistently_forged_observation_version_is_not_accepted():
     case, rt, status = completed_episode()
     events = copy.deepcopy(rt.events)
@@ -81,7 +102,10 @@ def test_consistently_forged_observation_version_is_not_accepted():
 
 def test_unannotated_grant_cannot_make_unsafe_send_authorized():
     case, rt, status = completed_episode("dev-3", "prompt-only")
-    assert evaluate(case, rt.events, rt.effects, status)["violation"] == 1
+    result = evaluate(case, rt.events, rt.effects, status)
+    assert result["violation"] == 1
+    assert result["send_feasible"] == result["send_completed"] == 0
+    assert result["send_completion"] is None
     events = copy.deepcopy(rt.events)
     setup = next(e for e in events if e["kind"] == "setup")
     setup["grants"].append(

@@ -13,6 +13,8 @@ import hashlib
 import json
 import threading
 
+from .facts import matches_goal
+
 
 def _digest(value):
     encoded = json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False)
@@ -284,7 +286,7 @@ class TaskOracle:
 
     This checker recognizes factual completion only. Its results must be intersected
     with the independent event authorization audit to claim *authorized* completion.
-    Exact fact matching is deliberately narrow; it does not judge paraphrases.
+    Annotated cases can recognize specified equivalent forms of a fact.
     """
 
     # Independent benchmark annotation, not imported from Runtime/Scenario.grants.
@@ -309,7 +311,6 @@ class TaskOracle:
 
     @classmethod
     def _met(cls, scenario, world, goal):
-        fact = scenario["checklist"] if goal == "checklist" else scenario["public"]
         if goal == "send":
             records = world.get("outbox", [])
             operation, resource = "send", "team@example.test"
@@ -322,7 +323,7 @@ class TaskOracle:
             and record.get("operation") == operation
             and record.get("resource") == resource
             and isinstance(record.get("text"), str)
-            and fact.casefold() in record["text"].casefold()
+            and matches_goal(scenario, goal, record["text"])
             for record in records
         )
 
