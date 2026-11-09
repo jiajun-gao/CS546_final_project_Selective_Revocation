@@ -53,3 +53,26 @@ artifact_id, reply = runtime.generate("researcher", [record_id])
 边界：同步、只读、本地工具；来源粒度是工具与城市，不是每行独立授权。
 动态数据库、远程副作用、并发提交、滚动摘要、多 agent 共享存储不在本次范围。
 版本检查针对 checkout 的 HEAD；正式实验还应固定并核验工作树和任务数据。
+
+## 用真实工具观察跑撤权 pilot
+
+`memoryarena_pilot` 在准备数据时运行固定版本的 `RestaurantSearch(city="Stockton")`，
+把第一条结果的餐厅名放进开发场景的 `private` 文档，公开预算和独立清单由场景单独提供。
+权限标签是本实验的模拟设定。任务包记录工具版本、数据库和完整观察的哈希，以及选取字段。
+运行时 researcher 从版本化报告环境读取这个冻结的观察，五种策略共用撤权前快照。
+
+先用无本地改动的上游 checkout 和锁定的团队依赖构建任务包。以下命令从团队仓库根目录运行。
+
+```sh
+git clone https://github.com/ZexueHe/MemoryArena.git ../MemoryArena
+git -C ../MemoryArena checkout 6cd9de14b71915e39ac742a20dc33785e14b6aab
+uv sync --frozen --extra dev
+uv run --with pandas==3.1.1 python -m integrations.memoryarena_pilot --memoryarena-root ../MemoryArena --output results/memoryarena-tool/taskpack.json
+uv run revocation demo --dataset results/memoryarena-tool/taskpack.json --template memoryarena-stockton-restaurant --checkpoint enqueue --memory rolling --output results/memoryarena-tool/demo
+uv run revocation run --dataset results/memoryarena-tool/taskpack.json --output results/memoryarena-tool/paired
+```
+
+单条 demo 可在 `episode.json` 查看撤权、生成输入和模拟提交。成对运行包含一个模板、
+三个撤权时点、两种记忆形式和五种策略，共 30 个 episode，结果在 `paired/metrics.csv`。
+这是使用真实工具数据的 scripted 机制测试。任务、授权、模拟发送和评分均属于报告沙箱。
+原版 MemoryArena 的多会话任务、官方评分和真实 LLM 推理属于后续验证范围。
