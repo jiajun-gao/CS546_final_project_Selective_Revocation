@@ -18,7 +18,7 @@ currently follows a fixed report pipeline; exposing tool schemas does not mean t
 model can choose arbitrary tool calls. There is no general environment plug-in loader.
 The offline [MemoryArena adapter](memoryarena.md) converts annotated travel inputs to
 this report task; it does not execute the official travel environment. See the
-[Chinese task environment guide](task-environment-zh.md) for a walkthrough.
+[architecture guide](architecture.md) for a walkthrough.
 
 ## 1. Experiment with the current system now
 
@@ -315,7 +315,7 @@ sample rather than tuning assertions on the evaluation results.
 The implemented handoff includes `ReportEnvironment`, `TaskOracle`, runtime/workflow
 integration, deterministic snapshots, concrete tool schemas, environment and integration
 tests, and the optional MemoryArena converter. Existing task packs continue to run.
-Use the [Chinese guide](task-environment-zh.md) for the mechanism walkthrough and
+Use the [architecture guide](architecture.md) for the mechanism walkthrough and
 [MemoryArena notes](memoryarena.md) for annotation and answer-isolation requirements.
 
 The next joint work is to review scenario content and scopes, agree on any departure

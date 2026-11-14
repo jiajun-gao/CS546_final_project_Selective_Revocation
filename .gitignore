@@ -30,3 +30,6 @@ dist/
 !.env.example
 results/
 .tmp/
+
+# Personal walkthrough
+/docs/task-environment-zh.md
