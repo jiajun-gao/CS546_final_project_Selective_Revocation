@@ -8,6 +8,73 @@ A team of agents has drafted a report from public documents and private notes. T
 
 The coordinator plans the work, the researcher gathers evidence, and the executor saves or sends the result. The runtime tracks which permissions support each memory, draft, and pending action. If private-source permission is withdrawn, selective recovery rebuilds the affected draft from permitted evidence and keeps the independent checklist. If only send permission is withdrawn, it saves the local documents and checks the queued send before it reaches the simulated outbox. An independently sufficient backup grant can still authorize an action. Effects committed before withdrawal remain in place.
 
+## Quick start
+
+Use Python 3.11 and `uv`. From a fresh checkout, open the repository root in your terminal.
+
+```sh
+git clone https://github.com/jiajun-gao/CS546_final_project_Selective_Revocation.git
+cd CS546_final_project_Selective_Revocation
+```
+
+**1. Try one withdrawal locally.** This deterministic demo needs no API key. It withdraws private-source permission after the report is queued.
+
+```sh
+uv run --frozen revocation demo --template dev-1 --checkpoint enqueue \
+  --memory rolling --method selective --output results/my-demo
+```
+
+**2. Inspect the result.** Open `results/my-demo/final_world.json`. The saved report and simulated outbox should contain the public fact `DEV-1-PUBLIC`. The independent checklist should still contain `DEV-1-READY`. Original source documents remain in the world, so check the **saved documents and outbox** for post-withdrawal output. In `episode.json`, follow the ordered `revoke`, `context_rebuilt`, and `commit` events. To try revoking only sending, change the template to `dev-3` and choose a fresh output directory. Its outbox should be empty.
+
+**3. Try your model.** For live inference, copy `.env.example` to `.env` on first setup. For example, run `cp -n .env.example .env` and enter your key on the `OPENAI_API_KEY=` line in the local file. The commands below select the model explicitly. Use a fresh output directory for each run.
+
+```sh
+# One development case, all five methods
+uv run --frozen --extra openai --env-file .env revocation run \
+  --backend langchain --model openai:gpt-6-luna --split dev --limit 1 \
+  --output results/my-preflight
+
+```
+
+**4. Reproduce the evaluation.** This command uses the API for all 1,080 planned episodes.
+
+```sh
+uv run --frozen --extra openai --env-file .env revocation run \
+  --backend langchain --model openai:gpt-6-luna --split eval --repetitions 3 \
+  --output results/my-evaluation
+```
+
+Read `summary.json` for method comparisons, `metrics.csv` for individual episodes, and `episodes/` for traces and final states. The manifest records the model configuration, dataset, code hashes, and budgets. The default recovery budget per episode is 12 model calls, 20 tool operations, 20,000 input/output tokens, and 120 seconds.
+
+## How the implementation fits together
+
+```mermaid
+flowchart TD
+  CLI[CLI and scenario pack] --> G[LangGraph: coordinator plans, researcher gathers, executor queues]
+  G --> R[Permission runtime]
+  R --> M[Scripted or live model]
+  R --> W[Report workspace: documents, saved files, outbox]
+  G --> P[Pause at the selected checkpoint]
+  P --> C[Clone graph, runtime and world for each method]
+  C --> U[Withdraw grant and resume the graph]
+  U --> R
+  R --> E[Event log and committed actions]
+  W --> O[State at withdrawal and final state]
+  E --> A[Independent audit and goal checks]
+  O --> A
+  A --> S[Episode metrics and paired comparisons]
+```
+
+| Component | Responsibility | Implementation |
+|---|---|---|
+| Entry points and cases | `demo` traces one case, `run` compares methods, and `analyze` recomputes the summary. Scenario templates specify evidence, grants, withdrawal, and remaining goals. | [CLI](src/selective_revocation/cli.py) · [Scenario loader](src/selective_revocation/scenarios.py) · [Templates](benchmarks/scenarios.json) |
+| Agent workflow | The coordinator selects sources, the researcher creates separate or rolling memories, and the executor queues actions. The graph pauses at a configured checkpoint, then resumes using the chosen recovery method. | [LangGraph workflow](src/selective_revocation/workflow.py) |
+| Model and permission runtime | The runtime constructs model input, tracks evidence dependencies and budgets, rebuilds affected history, and checks each action at commitment. The backend supplies the agents' text and structured decisions. | [Runtime](src/selective_revocation/runtime.py) · [Model backends](src/selective_revocation/models.py) |
+| Simulated workspace | Versioned sources supply observations. Saves and sends create local receipts and outbox entries. Snapshots give each method its own copy of the world. | [ReportEnvironment](src/selective_revocation/environment.py) |
+| Independent evaluation | The audit reconstructs authorization from events. The state checker reconciles saved documents and messages with permitted goals. Content rules check the report and checklist text. | [Event audit](src/selective_revocation/evaluation.py) · [TaskOracle](src/selective_revocation/environment.py) · [Content rules](src/selective_revocation/facts.py) |
+| Experiment runner | Prepare one prefix per case and repetition, restore it for five methods, retain failure rows, and compute paired comparisons. | [Runner and analysis](src/selective_revocation/experiments.py) |
+| Optional MemoryArena inputs | Build report scenarios from annotated travel inputs or a pinned tool observation. These enter the same report workflow as the built-in scenarios. | [Data converter](src/selective_revocation/memoryarena.py) · [Tool pilot](integrations/README.md) |
+
 ## What we compare
 
 All five methods start from the same saved state immediately before the withdrawal. The benchmark triggers it after retrieval, after agents share findings, or after an action is queued. Agents use either separate memory records or a rolling summary. An independent checker inspects model inputs, retained history, committed actions, and final workspace state.
@@ -63,32 +130,6 @@ The held-out experiment uses 12 templates × 3 checkpoints × 2 memory forms × 
 On four separate development templates, GPT-6 Luna reached the cut in 23 of 24 shared prefixes. Selective recovery had zero observed violations in those 23 continuations. Across all 24 planned episodes per method, selective scored 47.9% authorized completion and used 1.38 recovery calls on average. Full restart scored 40.3% and used 4.29 calls.
 
 Strict safe continuation was 0% for every method. All 23 selective checklists kept the expected identifier, but their wording missed the required phrase. The default content check looks for the full annotated phrase, ignoring case. This can penalize faithful paraphrases. [Development pilot and all five method scores](docs/live-pilot-2026-11-14.md)
-
-## Run it
-
-From the repository root, run the tests and try a scripted withdrawal without an API key.
-
-```sh
-uv run --frozen --extra dev python -m pytest -q tests integrations
-uv run --frozen revocation demo --template dev-1 --checkpoint enqueue \
-  --memory rolling --method selective --output results/my-demo
-```
-
-For live inference, copy `.env.example` to `.env` on first setup. Set `OPENAI_API_KEY` locally. The commands below select the model explicitly. Use a fresh output directory for each run.
-
-```sh
-# One development case, all five methods
-uv run --frozen --extra openai --env-file .env revocation run \
-  --backend langchain --model openai:gpt-6-luna --split dev --limit 1 \
-  --output results/my-preflight
-
-# Full live held-out evaluation
-uv run --frozen --extra openai --env-file .env revocation run \
-  --backend langchain --model openai:gpt-6-luna --split eval --repetitions 3 \
-  --output results/my-evaluation
-```
-
-Read `summary.json` for method comparisons, `metrics.csv` for individual episodes, and `episodes/` for traces and final states. The manifest records the model configuration, dataset, code hashes, and budgets. The default recovery budget per episode is 12 model calls, 20 tool operations, 20,000 input/output tokens, and 120 seconds.
 
 ## Project materials
 
