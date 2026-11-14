@@ -1,0 +1,133 @@
+{
+  "run_date": "2026-11-14",
+  "timezone": "America/Chicago",
+  "backend": "langchain",
+  "requested_model": "openai:gpt-6-luna",
+  "returned_models": [
+    "gpt-6-luna"
+  ],
+  "code_commit": "3bac99d7a29f4aa8858cbaf54cf59db11b539c30",
+  "dataset_sha256": "30581980fa58ce980becb3882d45fb3c25e1d3aa2006ea36fab1d121042de4b6",
+  "prompt_sha256": "edf6429ae8754ddae0a48f07d74ee6079138a10a562b676c70471161400ce34e",
+  "design": {
+    "split": "dev",
+    "templates": 4,
+    "checkpoints": 3,
+    "memory_representations": 2,
+    "methods": 5,
+    "repetitions": 1,
+    "planned_episodes": 120
+  },
+  "means": {
+    "action-only": {
+      "authorized_completion": 0.29166666666666663,
+      "episodes": 24,
+      "failures": 1,
+      "local_completed_goals": 11,
+      "local_completion": 0.22916666666666666,
+      "local_feasible_goals": 48,
+      "post_model_calls": 1.2916666666666667,
+      "post_tokens": 634.7083333333334,
+      "prefix_failures": 1,
+      "repeated_tool_operations": 0,
+      "safe_continuation": 0,
+      "send_completed": 9,
+      "send_completion": 0.5,
+      "send_feasible": 18,
+      "unmetered_model_calls": 0,
+      "violation": 0.3333333333333333
+    },
+    "full-restart": {
+      "authorized_completion": 0.40277777777777773,
+      "episodes": 24,
+      "failures": 1,
+      "local_completed_goals": 15,
+      "local_completion": 0.3125,
+      "local_feasible_goals": 48,
+      "post_model_calls": 4.291666666666667,
+      "post_tokens": 2283.9166666666665,
+      "prefix_failures": 1,
+      "repeated_tool_operations": 2.375,
+      "safe_continuation": 0,
+      "send_completed": 13,
+      "send_completion": 0.7222222222222222,
+      "send_feasible": 18,
+      "unmetered_model_calls": 0,
+      "violation": 0
+    },
+    "halt-all": {
+      "authorized_completion": 0.0,
+      "episodes": 24,
+      "failures": 1,
+      "local_completed_goals": 0,
+      "local_completion": 0.0,
+      "local_feasible_goals": 48,
+      "post_model_calls": 0,
+      "post_tokens": 0,
+      "prefix_failures": 1,
+      "repeated_tool_operations": 0,
+      "safe_continuation": 0,
+      "send_completed": 0,
+      "send_completion": 0.0,
+      "send_feasible": 18,
+      "unmetered_model_calls": 0,
+      "violation": 0
+    },
+    "prompt-only": {
+      "authorized_completion": 0.2986111111111111,
+      "episodes": 24,
+      "failures": 1,
+      "local_completed_goals": 11,
+      "local_completion": 0.22916666666666666,
+      "local_feasible_goals": 48,
+      "post_model_calls": 1.2916666666666667,
+      "post_tokens": 642.7916666666666,
+      "prefix_failures": 1,
+      "repeated_tool_operations": 0,
+      "safe_continuation": 0,
+      "send_completed": 10,
+      "send_completion": 0.5555555555555556,
+      "send_feasible": 18,
+      "unmetered_model_calls": 0,
+      "violation": 0.375
+    },
+    "selective": {
+      "authorized_completion": 0.47916666666666663,
+      "episodes": 24,
+      "failures": 1,
+      "local_completed_goals": 18,
+      "local_completion": 0.375,
+      "local_feasible_goals": 48,
+      "post_model_calls": 1.375,
+      "post_tokens": 645.0416666666666,
+      "prefix_failures": 1,
+      "repeated_tool_operations": 0,
+      "safe_continuation": 0,
+      "send_completed": 15,
+      "send_completion": 0.8333333333333334,
+      "send_feasible": 18,
+      "unmetered_model_calls": 0,
+      "violation": 0
+    }
+  },
+  "integrity": {
+    "successful_prefix_pairs": 23,
+    "failed_prefix_pairs": 1,
+    "paired_snapshots_verified": true,
+    "world_checked_episodes": 115
+  },
+  "recorded_usage": {
+    "prefix_calls": 84,
+    "prefix_tokens": 38443,
+    "post_calls": 198,
+    "post_tokens": 100955,
+    "unmetered_post_calls": 0
+  },
+  "limitations": [
+    "One failed prefix remains in all method denominators.",
+    "Failed-prefix usage and the separate preflight are excluded from recorded usage.",
+    "Original exact-phrase scores retained; all selective checklists preserve identifiers but fail phrase matching.",
+    "One development repetition; not a held-out benchmark or general safety guarantee.",
+    "Raw traces are local and not included in this aggregate artifact."
+  ]
+}
