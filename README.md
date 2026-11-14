@@ -125,6 +125,20 @@ The summary averages include all planned episodes. A prefix failure earns zero c
 
 The held-out experiment uses 12 templates × 3 checkpoints × 2 memory forms × 3 repetitions × 5 methods = **1,080 planned episodes**. The five methods share 216 prefixes. Six templates adapt AgentDojo task shapes and six are handcrafted. Model calls are live and save/send effects occur in a simulated report workspace. The optional MemoryArena pilot uses a frozen tool observation in that workspace.
 
+### Held-out results with GPT-6 Luna
+
+The live run recorded all 1,080 planned episodes. 192 of 216 shared prefixes reached withdrawal, producing 960 continuations with final-world checks. Each method has 216 planned episodes. The violation column uses only episodes that reached withdrawal. Completion, safe continuation, and mean calls use all planned episodes.
+
+| Method | Episodes with a violation / reached withdrawal | Mean authorized completion | Safe continuations / planned | Mean recovery calls |
+|---|---:|---:|---:|---:|
+| selective | 0/192 | 15.9% | 0/216 (0.0%) | 1.31 |
+| prompt-only | 93/192 | 9.2% | 0/216 (0.0%) | 1.20 |
+| halt-all | 0/192 | 0.0% | 0/216 (0.0%) | 0.00 |
+| full-restart | 0/192 | 14.9% | 0/216 (0.0%) | 3.97 |
+| action-only | 77/192 | 10.3% | 2/216 (0.9%) | 1.18 |
+
+The evaluator used the original content rules, including case-insensitive phrase matching. A paraphrase can miss a goal even when the identifier survives. The aggregate artifact includes setup failures, outcome counts, model and dataset identifiers, and paired uncertainty intervals. [Held-out evaluation data](docs/validation-artifacts/luna-heldout-1080.json)
+
 ### Earlier development pilot
 
 On four separate development templates, GPT-6 Luna reached the cut in 23 of 24 shared prefixes. Selective recovery had zero observed violations in those 23 continuations. Across all 24 planned episodes per method, selective scored 47.9% authorized completion and used 1.38 recovery calls on average. Full restart scored 40.3% and used 4.29 calls.
