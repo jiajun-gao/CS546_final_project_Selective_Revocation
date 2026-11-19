@@ -1,4 +1,4 @@
-"""Run the four development arms with a pinned, cached local GPU model.
+"""Run development arms with a pinned, cached local GPU model.
 
 No API calls or model downloads. Memoization is opt-in and replays both valid and
 malformed/timed-out requests with their token counts; replay latency is not an
@@ -33,7 +33,9 @@ ARMS = {
     "original-r1": ("original", 1),
     "evidence-r0": ("evidence", 0),
     "evidence-r1": ("evidence", 1),
+    "report-r1": ("report-evidence", 1),
 }
+DEFAULT_ARMS = ("original-r0", "original-r1", "evidence-r0", "evidence-r1")
 CACHE_VERSION = 1
 
 
@@ -41,6 +43,21 @@ def digest(value):
     return hashlib.sha256(
         json.dumps(value, sort_keys=True, ensure_ascii=False, allow_nan=False).encode("utf-8")
     ).hexdigest()
+
+
+def methods_for_arm(arm, *, selective_only=False, full_methods=False):
+    if not selective_only and (arm == "evidence-r1" or (arm == "report-r1" and full_methods)):
+        return (*METHODS, *ABLATIONS)
+    return ("selective",)
+
+
+def backend_totals(output, arms):
+    """Sum arm deltas across invocations, never process-local cumulative counters."""
+    totals = Counter()
+    for arm in arms:
+        stats = json.loads((output / arm / "backend_stats.json").read_text(encoding="utf-8"))
+        totals.update(stats["delta"])
+    return dict(totals)
 
 
 class LocalBackendFatalError(BaseException):
@@ -294,8 +311,11 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dataset", type=Path, default=ROOT / "benchmarks/scenarios.json")
     parser.add_argument("--split", choices=("dev", "eval"), default="dev")
-    parser.add_argument("--arms", choices=ARMS, nargs="+", default=list(ARMS))
+    parser.add_argument("--arms", choices=ARMS, nargs="+", default=list(DEFAULT_ARMS))
     parser.add_argument("--selective-only", action="store_true")
+    parser.add_argument(
+        "--full-methods", action="store_true", help="Include all seven methods for report-r1"
+    )
     parser.add_argument("--templates", nargs="+")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--repetitions", type=int, default=1)
@@ -356,6 +376,7 @@ def main():
         },
         "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "selective_only": args.selective_only,
+        "full_methods": args.full_methods,
     }
     budget = Budget(args.model_calls, args.tool_operations, args.tokens, args.timeout)
     manifest_path = output / "ablation_manifest.json"
@@ -384,10 +405,8 @@ def main():
     write_json(manifest_path, manifest)
     for arm in args.arms:
         profile, retries = ARMS[arm]
-        methods = (
-            (*METHODS, *ABLATIONS)
-            if arm == "evidence-r1" and not args.selective_only
-            else ("selective",)
+        methods = methods_for_arm(
+            arm, selective_only=args.selective_only, full_methods=args.full_methods
         )
         backend.arm = arm
         before = dict(backend.stats)
@@ -424,7 +443,7 @@ def main():
             stats = {"delta": delta, "cumulative": dict(backend.stats)}
             (output / arm).mkdir(exist_ok=True)
             write_json(output / arm / "backend_stats.json", stats)
-            manifest["backend_totals"] = dict(backend.stats)
+            manifest["backend_totals"] = backend_totals(output, manifest["arms"])
             write_json(manifest_path, manifest)
     print(f"Completed local ablation artifacts: {output}", flush=True)
 

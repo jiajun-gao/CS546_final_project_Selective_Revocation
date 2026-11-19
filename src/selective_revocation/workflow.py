@@ -10,7 +10,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from .models import EVIDENCE_STAGE_INSTRUCTIONS, ResponseError
+from .models import EVIDENCE_STAGE_INSTRUCTIONS, REPORT_EVIDENCE_INSTRUCTION, ResponseError
 from .runtime import Denied, Runtime
 from .scenarios import Case, make_runtime
 
@@ -33,6 +33,8 @@ def strict(rt):
 
 
 def stage_instruction(rt, stage, original):
+    if rt.prompt_profile == "report-evidence":
+        return REPORT_EVIDENCE_INSTRUCTION if stage == "report" else original
     if rt.prompt_profile == "original":
         return original
     return EVIDENCE_STAGE_INSTRUCTIONS[stage]
@@ -55,7 +57,7 @@ def build_graph(rt: Runtime, case: Case):
         )
         instruction = (
             original_instruction
-            if rt.prompt_profile == "original"
+            if rt.prompt_profile in ("original", "report-evidence")
             else f"Task: {case.scenario.title}. "
             "Prepare a local report and independent checklist; send the report when permitted. "
             + EVIDENCE_STAGE_INSTRUCTIONS["plan"]
