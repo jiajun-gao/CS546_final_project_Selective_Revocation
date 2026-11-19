@@ -13,7 +13,11 @@ dependencies = ["langgraph>=1.0,<2", "pydantic>=2.7,<3"]
 llm = ["langchain>=1.0,<2"]
 openai = ["langchain-openai>=1.0,<2", "langchain>=1.0,<2"]
 anthropic = ["langchain-anthropic>=1.0,<2", "langchain>=1.0,<2"]
-dev = ["pytest>=8,<10", "ruff>=0.11"]
+dev = ["pytest>=8,<10", "ruff>=0.11", "selective-revocation[benchmark]"]
+benchmark = ["smolagents==1.26.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/selective_revocation", "src/revocation_bench"]
 
 [project.scripts]
 revocation = "selective_revocation.cli:main"

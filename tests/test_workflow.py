@@ -142,6 +142,16 @@ def test_prefix_errors_are_explicit_failed_rows(tmp_path):
     )
     assert len(rows) == 5
     assert all(r["status"] == "prefix_failed" and r["safe_continuation"] == 0 for r in rows)
+    out = tmp_path / "failed"
+    for episode_path in (out / "episodes").glob("*.json"):
+        episode = json.loads(episode_path.read_text())
+        trace = json.loads((out / episode["prefix_error_trace"]).read_text())
+        assert trace["events"][-1]["kind"] == "generation_input"
+        assert trace["message"] == "injected provider failure"
+    metrics = summarize(rows, 10)["means"]["selective"]
+    assert metrics["audited_episodes"] == 0
+    assert metrics["violation_rate_audited"] is None
+    assert metrics["authorized_completion"] == 0
 
 
 def test_failed_post_cut_call_is_reported_as_unmetered():

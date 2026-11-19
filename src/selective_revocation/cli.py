@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .evaluation import evaluate
 from .experiments import run_matrix, summarize, write_json
-from .models import LangChainBackend, ScriptedBackend
+from .models import PLAN_POLICIES, PROMPT_PROFILES, LangChainBackend, ScriptedBackend
 from .runtime import ABLATIONS, METHODS, Budget
 from .scenarios import Case, load_scenarios
 from .workflow import build_graph, continue_case, prepare
@@ -25,6 +25,9 @@ def main():
         p.add_argument("--seed", type=int, help="Forward only if the chosen provider supports seed")
         p.add_argument("--environment", choices=["report-workspace"], default="report-workspace")
         p.add_argument("--world-seed", type=int, default=546, help="Deterministic sandbox seed")
+        p.add_argument("--prompt-profile", choices=PROMPT_PROFILES, default="original")
+        p.add_argument("--plan-retries", type=int, choices=(0, 1), default=0)
+        p.add_argument("--plan-policy", choices=PLAN_POLICIES, default="original")
         p.add_argument("--output", required=True)
         p.add_argument("--model-calls", type=int, default=12)
         p.add_argument("--tool-operations", type=int, default=20)
@@ -85,6 +88,9 @@ def main():
             config=vars(args),
             templates=args.templates,
             world_seed=args.world_seed,
+            prompt_profile=args.prompt_profile,
+            plan_retries=args.plan_retries,
+            plan_policy=args.plan_policy,
         )
         print(json.dumps(summarize(rows)["means"], indent=2))
     else:
@@ -94,7 +100,15 @@ def main():
         if args.template not in scenarios:
             parser.error(f"Unknown template {args.template}")
         case = Case(scenarios[args.template], args.checkpoint, args.memory)
-        snapshot = prepare(case, factory(0), budget, seed=args.world_seed)
+        snapshot = prepare(
+            case,
+            factory(0),
+            budget,
+            seed=args.world_seed,
+            prompt_profile=args.prompt_profile,
+            plan_retries=args.plan_retries,
+            plan_policy=args.plan_policy,
+        )
         write_json(out / "snapshot.json", snapshot)
         rt, status = continue_case(case, snapshot, args.method, factory(0))
         final_world = rt.environment.final_state()

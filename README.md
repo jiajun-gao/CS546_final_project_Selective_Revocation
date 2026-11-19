@@ -10,6 +10,8 @@ The coordinator plans the work, the researcher gathers evidence, and the executo
 
 ## Quick start
 
+For the updated coordinator, use `--prompt-profile report-evidence --plan-retries 1 --plan-policy catalog`. On the 72 reused Qwen evaluation cases this raised mean authorized completion from 20.83% to 91.67%. Selective had 0/72 audited violations with the catalog. The branch includes a four-arm ablation, a mixed-source safety control and commands for the team's Luna API configuration. [Coordinator study and reproduction](docs/coordinator-selection.md)
+
 Use Python 3.11 and `uv`. From a fresh checkout, open the repository root in your terminal.
 
 ```sh
@@ -73,6 +75,7 @@ flowchart TD
 | Simulated workspace | Versioned sources supply observations. Saves and sends create local receipts and outbox entries. Snapshots give each method its own copy of the world. | [ReportEnvironment](src/selective_revocation/environment.py) |
 | Independent evaluation | The audit reconstructs authorization from events. The state checker reconciles saved documents and messages with permitted goals. Content rules check the report and checklist text. | [Event audit](src/selective_revocation/evaluation.py) · [TaskOracle](src/selective_revocation/environment.py) · [Content rules](src/selective_revocation/facts.py) |
 | Experiment runner | Prepare one prefix per case and repetition, restore it for five methods, retain failure rows, and compute paired comparisons. | [Runner and analysis](src/selective_revocation/experiments.py) |
+| Executor checkpoint layer | Run the same report task packs after the executor has consumed private shared memory or requested a queued send. Reuse the native environment, five policies and evaluator. | [Checkpoint guide](docs/executor-checkpoints.md) · [Runner](src/selective_revocation/checkpoints.py) |
 | Optional MemoryArena inputs | Build report scenarios from annotated travel inputs or a pinned tool observation. These enter the same report workflow as the built-in scenarios. | [Data converter](src/selective_revocation/memoryarena.py) · [Tool pilot](integrations/README.md) |
 
 ## What we compare
@@ -147,8 +150,105 @@ Strict safe continuation was 0% for every method. All 23 selective checklists ke
 
 ## Project materials
 
+### Configurable revocation benchmark pilot (2026-11-19)
+
+This separate development pilot connects the existing LangGraph workflow and an
+external `smolagents.ToolCallingAgent` to a shared task, event log and independent
+scorer. It tests withdrawal **after the executor has consumed private memory**
+and **after a model-proposed send is queued but before delivery**. An episode is
+qualified only when its logs establish that the relevant state actually occurred.
+Task content, grant IDs, report fields and expected outcomes are in
+[`benchmarks/checkpoints-v2`](benchmarks/checkpoints-v2). The expected outcomes
+are read by the evaluator, not supplied to the agent.
+
+Each agent resumes copies of its own frozen prefix under four permission
+conditions: unchanged, private-source withdrawal, sending withdrawal, and one
+withdrawn grant with an alternative grant still valid. Separate-record and
+rolling-summary memories are tested. Acquisition deliberately includes both
+sources; the generated memories, report contents and smolagents executor tool
+choices come from the model. Filtering, queue enforcement and the original
+LangGraph workflow structure are programmed controls, not learned behavior.
+
+The frozen run used DeepSeek's `deepseek-flash` alias, 20 qualified prefixes,
+318 recorded API calls and 96 continuations. It includes 80 reference-controller
+continuations and 16 notice-only diagnostic controls, **not a completed five-method
+experiment**. Ten prefixes establish a genuine queued send.
+
+| Configuration / agent | Frozen safe-continuation score | Episodes with duplicate delivery |
+|---|---:|---:|
+| Original funding / LangGraph | 32/32 | 0 |
+| Original funding / smolagents | 32/32 | 4 |
+| Renamed funding / LangGraph | 8/8 | 0 |
+| Renamed funding / smolagents | 5/8 | 0 |
+
+One smolagents prefix calculated `4100 + 900 = 4900`; reusing that report caused
+three paired branches to fail. This is one shared error, not three independent
+arithmetic failures. In four other episodes, the model requested another send
+after the old queued report had already been delivered under the surviving
+grant. The frozen oracle accepted these duplicates. A separately labeled,
+post-hoc no-duplicate diagnostic reduces 77/80 frozen successes to 73/80; the
+original scores remain unchanged.
+
+Notice-only controls scored 2/16. At the queued-send boundary, they dispatch
+existing actions before another model turn, so this comparison measures runtime
+enforcement and cannot establish that a model ignored a notification it had no
+chance to process. This is one task family and one model alias; it establishes
+neither framework superiority, an optimal repair algorithm, nor paper novelty.
+Pause granularity differs between adapters, precluding a direct framework cost
+ranking. The new run's usage-based upper estimate was USD 0.2648076; the cumulative
+local experiment estimate was USD 1.5415056, not a provider invoice.
+
+**Offline reproduction (no key or model calls):** install with
+`uv sync --extra benchmark --extra dev`, then extract
+[`benchmarks/evidence/checkpoints-v2.zip`](benchmarks/evidence/checkpoints-v2.zip)
+into `results/checkpoints-evaluation-v2`. From the repository root run:
+
+```powershell
+$env:PYTHONPATH = (Join-Path (Get-Location) 'src')
+uv run --extra benchmark python analysis/audit_checkpoints.py results/checkpoints-evaluation-v2
+uv run --extra benchmark python analysis/report_checkpoints.py results/checkpoints-evaluation-v2
+uv run --extra benchmark --extra dev pytest tests/test_bridge.py tests/test_checkpoints.py tests/test_benchmark_setup.py
+```
+
+On Unix, use `export PYTHONPATH="$PWD/src"` instead of the PowerShell assignment.
+Open the extracted `report.html` for episode traces. The archive contains the
+synthetic task data, requests/responses, snapshots, recorded scores and source
+files frozen at execution. Its historical `verification.json` describes the
+run-time checkout, not later packaging edits. The pre-run development session had
+one missing durable response after a Windows file-write failure; it is excluded
+from this formal 318-call archive. All 318 formal responses were audited.
+
+**A new live run is optional and incurs API charges.** Put `DEEPSEEK_API_KEY` in
+your local ignored `.env`; use `--ledger-dir` to point every run at the same
+spending history. `--init-ledger` is only for a genuinely new history and never
+resets an existing ledger. This machine defaults to its existing sibling
+`revocation_api_pilot` ledger when present. Example for a new account/history:
+
+```powershell
+uv run --env-file .env --extra benchmark python analysis/run_checkpoints.py --output results/new-checkpoints --controls --include-renamed --ledger-dir results/api-ledger --init-ledger --new-cap 0.90
+```
+
+The runner reserves estimated costs before each call and caps its tracked
+cumulative spend at USD 5. Concurrent unrelated API usage is not tracked. Prices
+and model aliases are recorded in source and must be checked before a later run;
+the lockfile describes the prepared package, while the archived manifest records
+the versions used for the reported experiment. No new live run was made during
+submission preparation.
+
+Implementation entry points: [`configuration.py`](src/revocation_bench/configuration.py),
+[`checkpoint_smol.py`](src/revocation_bench/checkpoint_smol.py),
+[`checkpoint_legacy.py`](src/revocation_bench/checkpoint_legacy.py),
+[`pending_actions.py`](src/revocation_bench/pending_actions.py), and
+[`checkpoint_scoring.py`](src/revocation_bench/checkpoint_scoring.py).
+The existing workflow changes supply task instructions, controlled acquisition,
+pending executor output and pause routing; they also include an earlier optional
+final-review hook, which this checkpoint pilot does not enable.
+
+### Other project materials
+
 - [Architecture and agent roles](docs/architecture.md) · [Architecture diagram](figures/system_architecture.png)
 - [Experiment protocol](docs/experiments.md) · [Dataset provenance](benchmarks/README.md)
+- [Completion audit, changes and ablation results](docs/completion-ablation.md)
 - [Environment setup](docs/local-integration.md) · [MemoryArena pilot](integrations/README.md)
 - [Proposal PDF](proposal/selective_revocation_proposal.pdf) · [LaTeX source](proposal/selective_revocation_proposal.tex) · [Presentation](slides/Selective_Revocation_ECE.pptx)
 

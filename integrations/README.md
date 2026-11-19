@@ -76,6 +76,10 @@ uv run revocation run --dataset results/memoryarena-tool/taskpack.json --output 
 三个撤权时点、两种记忆形式和五种策略，共 30 个 episode，结果在 `paired/metrics.csv`。
 上述命令使用 scripted 模型测试机制。任务、授权、模拟发送和评分均属于报告沙箱。
 
+同一个任务包也可以接入 [executor checkpoint 层](../docs/executor-checkpoints.md)：
+在执行器实际收到私人共享记忆后，或模型提出的发送已经入队后暂停，再比较原有五种策略。
+这个入口复用原任务环境和评分器；原来的三个暂停点及运行命令仍然保留。
+
 任务包的 `fact_checks` 允许评估者为 `public` 和 `checklist` 声明必需及禁止的匹配规则。
 本例识别每人 50 美元的预算上限和预订前核对饮食需求及营业时间的常见改写。
 未标注的模板沿用原文匹配。规则只参与离线评分，模型输入不包含这些规则。

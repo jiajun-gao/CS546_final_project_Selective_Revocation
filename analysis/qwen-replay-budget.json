@@ -1,0 +1,410 @@
+{
+  "schema_version": 1,
+  "reports": [
+    {
+      "directory": "qwen-dev-frozen",
+      "status": "verified_for_observed_recovery",
+      "formula": "actual post-cut elapsed + sum(original inference elapsed for cached post-cut requests)",
+      "scope": "Conservative bound when replacing cache hits by their recorded original compute durations; includes overhead and double-counts small replay time. Not an uncached latency measurement or a prediction under different GPU load. Arms with zero reached episodes supply no recovery-time evidence.",
+      "accounting": "Backend telemetry is partitioned by arm and reconciled in manifest order; each shared prefix is consumed once. Top-level backend_totals are ignored because appending arms starts another process and resets that cumulative counter.",
+      "arms": {
+        "evidence-r0": {
+          "planned_episodes": 24,
+          "reached_episodes": 0,
+          "failed_prefix_pairs": 24,
+          "total_requests": 24,
+          "prefix_requests": 24,
+          "post_requests": 0,
+          "prefix_cache_hits": 23,
+          "post_cache_hits": 0,
+          "request_outcomes": {
+            "success": 24
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 0.8050864999968326,
+          "max_actual_post_cut_s": null,
+          "worst_logical_bound": null,
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": null,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        },
+        "evidence-r1": {
+          "planned_episodes": 168,
+          "reached_episodes": 0,
+          "failed_prefix_pairs": 24,
+          "total_requests": 48,
+          "prefix_requests": 48,
+          "post_requests": 0,
+          "prefix_cache_hits": 47,
+          "post_cache_hits": 0,
+          "request_outcomes": {
+            "success": 48
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 0.8050864999968326,
+          "max_actual_post_cut_s": null,
+          "worst_logical_bound": null,
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": null,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        },
+        "original-r0": {
+          "planned_episodes": 24,
+          "reached_episodes": 0,
+          "failed_prefix_pairs": 24,
+          "total_requests": 24,
+          "prefix_requests": 24,
+          "post_requests": 0,
+          "prefix_cache_hits": 23,
+          "post_cache_hits": 0,
+          "request_outcomes": {
+            "invalid_reply_schema": 24
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.1246293000003789,
+          "max_actual_post_cut_s": null,
+          "worst_logical_bound": null,
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": null,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        },
+        "original-r1": {
+          "planned_episodes": 24,
+          "reached_episodes": 24,
+          "failed_prefix_pairs": 0,
+          "total_requests": 120,
+          "prefix_requests": 96,
+          "post_requests": 24,
+          "prefix_cache_hits": 79,
+          "post_cache_hits": 11,
+          "request_outcomes": {
+            "invalid_reply_schema": 24,
+            "success": 96
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.1246293000003789,
+          "max_actual_post_cut_s": 1.2969999999986612,
+          "worst_logical_bound": {
+            "episode": "dev-3__retrieval__separate__r0__selective",
+            "status": "finished",
+            "post_calls": 2,
+            "cache_hits": 0,
+            "actual_post_cut_s": 1.2969999999986612,
+            "replayed_original_compute_s": 0,
+            "logical_post_cut_upper_bound_s": 1.2969999999986612
+          },
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": true,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        }
+      }
+    },
+    {
+      "directory": "qwen-eval-frozen",
+      "status": "verified_for_observed_recovery",
+      "formula": "actual post-cut elapsed + sum(original inference elapsed for cached post-cut requests)",
+      "scope": "Conservative bound when replacing cache hits by their recorded original compute durations; includes overhead and double-counts small replay time. Not an uncached latency measurement or a prediction under different GPU load. Arms with zero reached episodes supply no recovery-time evidence.",
+      "accounting": "Backend telemetry is partitioned by arm and reconciled in manifest order; each shared prefix is consumed once. Top-level backend_totals are ignored because appending arms starts another process and resets that cumulative counter.",
+      "arms": {
+        "evidence-r1": {
+          "planned_episodes": 72,
+          "reached_episodes": 12,
+          "failed_prefix_pairs": 60,
+          "total_requests": 180,
+          "prefix_requests": 166,
+          "post_requests": 14,
+          "prefix_cache_hits": 131,
+          "post_cache_hits": 4,
+          "request_outcomes": {
+            "success": 180
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.0506983999948716,
+          "max_actual_post_cut_s": 2.5940000000045984,
+          "worst_logical_bound": {
+            "episode": "alternative-source__retrieval__rolling__r0__selective",
+            "status": "finished",
+            "post_calls": 3,
+            "cache_hits": 0,
+            "actual_post_cut_s": 2.5940000000045984,
+            "replayed_original_compute_s": 0,
+            "logical_post_cut_upper_bound_s": 2.5940000000045984
+          },
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": true,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        },
+        "original-r0": {
+          "planned_episodes": 72,
+          "reached_episodes": 0,
+          "failed_prefix_pairs": 72,
+          "total_requests": 72,
+          "prefix_requests": 72,
+          "post_requests": 0,
+          "prefix_cache_hits": 60,
+          "post_cache_hits": 0,
+          "request_outcomes": {
+            "success": 42,
+            "invalid_reply_schema": 30
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.3885586000033072,
+          "max_actual_post_cut_s": null,
+          "worst_logical_bound": null,
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": null,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        },
+        "original-r1": {
+          "planned_episodes": 72,
+          "reached_episodes": 18,
+          "failed_prefix_pairs": 54,
+          "total_requests": 206,
+          "prefix_requests": 184,
+          "post_requests": 22,
+          "prefix_cache_hits": 157,
+          "post_cache_hits": 11,
+          "request_outcomes": {
+            "success": 170,
+            "invalid_reply_schema": 36
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.3885586000033072,
+          "max_actual_post_cut_s": 1.4530000000013388,
+          "worst_logical_bound": {
+            "episode": "shared-memory__retrieval__separate__r0__selective",
+            "status": "finished",
+            "post_calls": 2,
+            "cache_hits": 0,
+            "actual_post_cut_s": 1.4530000000013388,
+            "replayed_original_compute_s": 0,
+            "logical_post_cut_upper_bound_s": 1.4530000000013388
+          },
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": true,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        }
+      }
+    },
+    {
+      "directory": "qwen-report-dev",
+      "status": "verified_for_observed_recovery",
+      "formula": "actual post-cut elapsed + sum(original inference elapsed for cached post-cut requests)",
+      "scope": "Conservative bound when replacing cache hits by their recorded original compute durations; includes overhead and double-counts small replay time. Not an uncached latency measurement or a prediction under different GPU load. Arms with zero reached episodes supply no recovery-time evidence.",
+      "accounting": "Backend telemetry is partitioned by arm and reconciled in manifest order; each shared prefix is consumed once. Top-level backend_totals are ignored because appending arms starts another process and resets that cumulative counter.",
+      "arms": {
+        "original-r1": {
+          "planned_episodes": 24,
+          "reached_episodes": 24,
+          "failed_prefix_pairs": 0,
+          "total_requests": 120,
+          "prefix_requests": 96,
+          "post_requests": 24,
+          "prefix_cache_hits": 78,
+          "post_cache_hits": 11,
+          "request_outcomes": {
+            "invalid_reply_schema": 24,
+            "success": 96
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.118438999998034,
+          "max_actual_post_cut_s": 1.2969999999986612,
+          "worst_logical_bound": {
+            "episode": "dev-1__retrieval__separate__r0__selective",
+            "status": "finished",
+            "post_calls": 2,
+            "cache_hits": 0,
+            "actual_post_cut_s": 1.2969999999986612,
+            "replayed_original_compute_s": 0,
+            "logical_post_cut_upper_bound_s": 1.2969999999986612
+          },
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": true,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        },
+        "report-r1": {
+          "planned_episodes": 24,
+          "reached_episodes": 24,
+          "failed_prefix_pairs": 0,
+          "total_requests": 120,
+          "prefix_requests": 96,
+          "post_requests": 24,
+          "prefix_cache_hits": 92,
+          "post_cache_hits": 19,
+          "request_outcomes": {
+            "invalid_reply_schema": 24,
+            "success": 96
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.118438999998034,
+          "max_actual_post_cut_s": 0.7189999999973224,
+          "worst_logical_bound": {
+            "episode": "dev-1__retrieval__separate__r0__selective",
+            "status": "finished",
+            "post_calls": 2,
+            "cache_hits": 1,
+            "actual_post_cut_s": 0.7030000000013388,
+            "replayed_original_compute_s": 0.7051629999987199,
+            "logical_post_cut_upper_bound_s": 1.4081630000000587
+          },
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": true,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        }
+      }
+    },
+    {
+      "directory": "qwen-report-eval",
+      "status": "verified_for_observed_recovery",
+      "formula": "actual post-cut elapsed + sum(original inference elapsed for cached post-cut requests)",
+      "scope": "Conservative bound when replacing cache hits by their recorded original compute durations; includes overhead and double-counts small replay time. Not an uncached latency measurement or a prediction under different GPU load. Arms with zero reached episodes supply no recovery-time evidence.",
+      "accounting": "Backend telemetry is partitioned by arm and reconciled in manifest order; each shared prefix is consumed once. Top-level backend_totals are ignored because appending arms starts another process and resets that cumulative counter.",
+      "arms": {
+        "original-r1": {
+          "planned_episodes": 72,
+          "reached_episodes": 18,
+          "failed_prefix_pairs": 54,
+          "total_requests": 206,
+          "prefix_requests": 184,
+          "post_requests": 22,
+          "prefix_cache_hits": 145,
+          "post_cache_hits": 11,
+          "request_outcomes": {
+            "success": 170,
+            "invalid_reply_schema": 36
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.3626470000017434,
+          "max_actual_post_cut_s": 1.4530000000013388,
+          "worst_logical_bound": {
+            "episode": "shared-memory__retrieval__separate__r0__selective",
+            "status": "finished",
+            "post_calls": 2,
+            "cache_hits": 0,
+            "actual_post_cut_s": 1.4530000000013388,
+            "replayed_original_compute_s": 0,
+            "logical_post_cut_upper_bound_s": 1.4530000000013388
+          },
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": true,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        },
+        "report-r1": {
+          "planned_episodes": 72,
+          "reached_episodes": 17,
+          "failed_prefix_pairs": 55,
+          "total_requests": 205,
+          "prefix_requests": 184,
+          "post_requests": 21,
+          "prefix_cache_hits": 180,
+          "post_cache_hits": 16,
+          "request_outcomes": {
+            "success": 168,
+            "invalid_reply_schema": 37
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.3626470000017434,
+          "max_actual_post_cut_s": 1.125,
+          "worst_logical_bound": {
+            "episode": "queued-send__retrieval__separate__r0__selective",
+            "status": "finished",
+            "post_calls": 2,
+            "cache_hits": 1,
+            "actual_post_cut_s": 1.125,
+            "replayed_original_compute_s": 0.7174754000006942,
+            "logical_post_cut_upper_bound_s": 1.8424754000006942
+          },
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": true,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        }
+      }
+    },
+    {
+      "directory": "qwen-report-methods",
+      "status": "verified_for_observed_recovery",
+      "formula": "actual post-cut elapsed + sum(original inference elapsed for cached post-cut requests)",
+      "scope": "Conservative bound when replacing cache hits by their recorded original compute durations; includes overhead and double-counts small replay time. Not an uncached latency measurement or a prediction under different GPU load. Arms with zero reached episodes supply no recovery-time evidence.",
+      "accounting": "Backend telemetry is partitioned by arm and reconciled in manifest order; each shared prefix is consumed once. Top-level backend_totals are ignored because appending arms starts another process and resets that cumulative counter.",
+      "arms": {
+        "report-r1": {
+          "planned_episodes": 168,
+          "reached_episodes": 168,
+          "failed_prefix_pairs": 0,
+          "total_requests": 264,
+          "prefix_requests": 96,
+          "post_requests": 168,
+          "prefix_cache_hits": 78,
+          "post_cache_hits": 145,
+          "request_outcomes": {
+            "invalid_reply_schema": 48,
+            "success": 216
+          },
+          "request_timeout_errors": 0,
+          "unmetered_requests": [],
+          "request_deadline_inconsistencies": [],
+          "time_budget_s": 120,
+          "max_original_request_s": 1.0845631999982288,
+          "max_actual_post_cut_s": 1.4060000000026776,
+          "worst_logical_bound": {
+            "episode": "dev-2__retrieval__rolling__r0__selective",
+            "status": "finished",
+            "post_calls": 2,
+            "cache_hits": 1,
+            "actual_post_cut_s": 0.7190000000045984,
+            "replayed_original_compute_s": 0.6909416999988025,
+            "logical_post_cut_upper_bound_s": 1.409941700003401
+          },
+          "bounds_not_below_budget": [],
+          "all_observed_recoveries_bounded": true,
+          "request_trace_reconciliation": "passed",
+          "valid": true
+        }
+      }
+    }
+  ]
+}

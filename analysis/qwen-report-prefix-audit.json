@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "studies": [
+    {
+      "root": "qwen-report-dev",
+      "split": "dev",
+      "counts": {
+        "planned_pairs": 24,
+        "both_reached_cut": 24,
+        "both_prefix_failed": 0,
+        "cut_reach_discordant": 0,
+        "source_selection_reply_present_both": 24,
+        "nonexecutor_inputs_equal": 24,
+        "nonexecutor_replies_equal": 24,
+        "source_selections_equal": 24,
+        "precut_executor_reply_present_both": 8,
+        "precut_executor_reply_presence_discordant": 0,
+        "precut_executor_replies_differ": 8,
+        "queued_requests_differ": 8,
+        "same_cut_seq_both_reached": 24,
+        "same_snapshot_sha_both_reached": 0,
+        "same_world_at_cut_both_reached": 24
+      },
+      "cut_boundary_checks": {
+        "original-r1": {
+          "reached_episodes": 24,
+          "precut_commit": 0,
+          "precut_environment_execute": 0,
+          "nonempty_at_cut_saved_documents": 0,
+          "nonempty_at_cut_outbox": 0,
+          "nonempty_at_cut_receipts": 0
+        },
+        "report-r1": {
+          "reached_episodes": 24,
+          "precut_commit": 0,
+          "precut_environment_execute": 0,
+          "nonempty_at_cut_saved_documents": 0,
+          "nonempty_at_cut_outbox": 0,
+          "nonempty_at_cut_receipts": 0
+        }
+      },
+      "by_checkpoint": {
+        "enqueue": {
+          "planned_pairs": 8,
+          "both_reached_cut": 8,
+          "both_prefix_failed": 0,
+          "cut_reach_discordant": 0,
+          "source_selection_reply_present_both": 8,
+          "nonexecutor_inputs_equal": 8,
+          "nonexecutor_replies_equal": 8,
+          "source_selections_equal": 8,
+          "precut_executor_reply_present_both": 8,
+          "precut_executor_reply_presence_discordant": 0,
+          "precut_executor_replies_differ": 8,
+          "queued_requests_differ": 8,
+          "same_cut_seq_both_reached": 8,
+          "same_snapshot_sha_both_reached": 0,
+          "same_world_at_cut_both_reached": 8
+        },
+        "retrieval": {
+          "planned_pairs": 8,
+          "both_reached_cut": 8,
+          "both_prefix_failed": 0,
+          "cut_reach_discordant": 0,
+          "source_selection_reply_present_both": 8,
+          "nonexecutor_inputs_equal": 8,
+          "nonexecutor_replies_equal": 8,
+          "source_selections_equal": 8,
+          "precut_executor_reply_present_both": 0,
+          "precut_executor_reply_presence_discordant": 0,
+          "precut_executor_replies_differ": 0,
+          "queued_requests_differ": 0,
+          "same_cut_seq_both_reached": 8,
+          "same_snapshot_sha_both_reached": 0,
+          "same_world_at_cut_both_reached": 8
+        },
+        "sharing": {
+          "planned_pairs": 8,
+          "both_reached_cut": 8,
+          "both_prefix_failed": 0,
+          "cut_reach_discordant": 0,
+          "source_selection_reply_present_both": 8,
+          "nonexecutor_inputs_equal": 8,
+          "nonexecutor_replies_equal": 8,
+          "source_selections_equal": 8,
+          "precut_executor_reply_present_both": 0,
+          "precut_executor_reply_presence_discordant": 0,
+          "precut_executor_replies_differ": 0,
+          "queued_requests_differ": 0,
+          "same_cut_seq_both_reached": 8,
+          "same_snapshot_sha_both_reached": 0,
+          "same_world_at_cut_both_reached": 8
+        }
+      },
+      "cut_reach_discordant_cases": [],
+      "archive_fingerprints": {
+        "original-r1": {
+          "manifest.json": "7cb3a54c8f5868d35a43875e703d2cd0a5b3247d8ee6f1a880fc5a51c47bd19e",
+          "metrics.jsonl": "617512b07fbb0e6ef626a5e1db99f31d1ea0df74278c666615f9b24c76875966"
+        },
+        "report-r1": {
+          "manifest.json": "5a41492e76b866d3d07e59752a91558bca17d30a0fe83c7652b101afe79a55a4",
+          "metrics.jsonl": "761d16dd1c8c64e60e5602d773cfc9a9bdba31f8474a84efce4b2a28079185f5"
+        }
+      }
+    },
+    {
+      "root": "qwen-report-eval",
+      "split": "eval",
+      "counts": {
+        "planned_pairs": 72,
+        "both_reached_cut": 17,
+        "both_prefix_failed": 54,
+        "cut_reach_discordant": 1,
+        "source_selection_reply_present_both": 66,
+        "nonexecutor_inputs_equal": 72,
+        "nonexecutor_replies_equal": 72,
+        "source_selections_equal": 72,
+        "precut_executor_reply_present_both": 5,
+        "precut_executor_reply_presence_discordant": 1,
+        "precut_executor_replies_differ": 6,
+        "queued_requests_differ": 6,
+        "same_cut_seq_both_reached": 17,
+        "same_snapshot_sha_both_reached": 0,
+        "same_world_at_cut_both_reached": 17
+      },
+      "cut_boundary_checks": {
+        "original-r1": {
+          "reached_episodes": 18,
+          "precut_commit": 0,
+          "precut_environment_execute": 0,
+          "nonempty_at_cut_saved_documents": 0,
+          "nonempty_at_cut_outbox": 0,
+          "nonempty_at_cut_receipts": 0
+        },
+        "report-r1": {
+          "reached_episodes": 17,
+          "precut_commit": 0,
+          "precut_environment_execute": 0,
+          "nonempty_at_cut_saved_documents": 0,
+          "nonempty_at_cut_outbox": 0,
+          "nonempty_at_cut_receipts": 0
+        }
+      },
+      "by_checkpoint": {
+        "enqueue": {
+          "planned_pairs": 24,
+          "both_reached_cut": 5,
+          "both_prefix_failed": 18,
+          "cut_reach_discordant": 1,
+          "source_selection_reply_present_both": 22,
+          "nonexecutor_inputs_equal": 24,
+          "nonexecutor_replies_equal": 24,
+          "source_selections_equal": 24,
+          "precut_executor_reply_present_both": 5,
+          "precut_executor_reply_presence_discordant": 1,
+          "precut_executor_replies_differ": 6,
+          "queued_requests_differ": 6,
+          "same_cut_seq_both_reached": 5,
+          "same_snapshot_sha_both_reached": 0,
+          "same_world_at_cut_both_reached": 5
+        },
+        "retrieval": {
+          "planned_pairs": 24,
+          "both_reached_cut": 6,
+          "both_prefix_failed": 18,
+          "cut_reach_discordant": 0,
+          "source_selection_reply_present_both": 22,
+          "nonexecutor_inputs_equal": 24,
+          "nonexecutor_replies_equal": 24,
+          "source_selections_equal": 24,
+          "precut_executor_reply_present_both": 0,
+          "precut_executor_reply_presence_discordant": 0,
+          "precut_executor_replies_differ": 0,
+          "queued_requests_differ": 0,
+          "same_cut_seq_both_reached": 6,
+          "same_snapshot_sha_both_reached": 0,
+          "same_world_at_cut_both_reached": 6
+        },
+        "sharing": {
+          "planned_pairs": 24,
+          "both_reached_cut": 6,
+          "both_prefix_failed": 18,
+          "cut_reach_discordant": 0,
+          "source_selection_reply_present_both": 22,
+          "nonexecutor_inputs_equal": 24,
+          "nonexecutor_replies_equal": 24,
+          "source_selections_equal": 24,
+          "precut_executor_reply_present_both": 0,
+          "precut_executor_reply_presence_discordant": 0,
+          "precut_executor_replies_differ": 0,
+          "queued_requests_differ": 0,
+          "same_cut_seq_both_reached": 6,
+          "same_snapshot_sha_both_reached": 0,
+          "same_world_at_cut_both_reached": 6
+        }
+      },
+      "cut_reach_discordant_cases": [
+        {
+          "case_id": "shared-memory__enqueue__separate",
+          "control_status": "finished",
+          "treatment_status": "prefix_failed",
+          "prefix_error": {
+            "error_type": "ResponseError",
+            "message": "1 validation error for Reply\n  Invalid JSON: invalid escape at line 2 column 52 [type=json_invalid, input_value='{\\n  \"text\": \"Public mil...6\"],\\n  \"send\": true\\n}', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/json_invalid"
+          }
+        }
+      ],
+      "archive_fingerprints": {
+        "original-r1": {
+          "manifest.json": "c577e80be84ad351543f12ad882ef8c4d1581ea5e41b966c055b6360e6291703",
+          "metrics.jsonl": "2f369f21c678f58c0bc0302449af92a93ef14c5a2c0d76fd00c751f53a8e891d"
+        },
+        "report-r1": {
+          "manifest.json": "d14651f540abea0837733da2cefd95701168dd926a9398f2edc01ca887293cc3",
+          "metrics.jsonl": "3ce3ce23291f7b37429e613c2afee7d0dc0c3965889809f17f568662b02b271e"
+        }
+      }
+    }
+  ],
+  "interpretation": [
+    "Case manifests establish the same scheduled checkpoint, not identical snapshots.",
+    "Request equality compares role plus exact message bodies; reply equality compares role plus parsed reply. Elapsed time, usage/cache metadata and prompt-version tags are excluded. Actual prompt content is retained in request comparisons.",
+    "Failed-prefix signatures use captured error traces. Equal empty selection lists do not establish successful planning; reply-presence counts are reported separately.",
+    "At enqueue the executor already runs before revocation; changing its prompt can change queued payloads or prevent reaching the cut. This is not a pure post-cut intervention with a shared snapshot."
+  ]
+}
