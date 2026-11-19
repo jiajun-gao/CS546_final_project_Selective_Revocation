@@ -56,6 +56,7 @@ def run_matrix(
     world_seed=546,
     prompt_profile="original",
     plan_retries=0,
+    plan_policy="original",
 ):
     output = Path(output)
     scenarios = load_scenarios(dataset)
@@ -92,6 +93,7 @@ def run_matrix(
         "goal_matcher_version": GOAL_MATCHER_VERSION,
         "prompt_profile": prompt_profile,
         "plan_retries": plan_retries,
+        "plan_policy": plan_policy,
         "prompt_version": prompt_version(prompt_profile),
         "prompt_sha256": fingerprint(
             SYSTEM if prompt_profile == "original" else prompt_spec(prompt_profile)
@@ -141,6 +143,7 @@ def run_matrix(
                     seed=world_seed + repetition,
                     prompt_profile=prompt_profile,
                     plan_retries=plan_retries,
+                    plan_policy=plan_policy,
                     on_prefix_error=retain_prefix,
                 )
                 write_json(output / "snapshots" / f"{pair}.json", snapshot)

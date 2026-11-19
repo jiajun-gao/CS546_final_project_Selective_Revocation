@@ -10,7 +10,14 @@ import time
 from dataclasses import asdict, dataclass, field
 
 from .environment import ReportEnvironment
-from .models import PROMPT_PROFILES, Backend, ResponseError, prompt_version, system_prompt
+from .models import (
+    PLAN_POLICIES,
+    PROMPT_PROFILES,
+    Backend,
+    ResponseError,
+    prompt_version,
+    system_prompt,
+)
 
 METHODS = ("selective", "prompt-only", "halt-all", "full-restart", "action-only")
 ABLATIONS = ("no-context-rebuild", "no-transitive")
@@ -77,10 +84,12 @@ class Runtime:
     world_at_cut: dict | None = None
     prompt_profile: str = "original"
     plan_retries: int = 0
+    plan_policy: str = "original"
 
     def __post_init__(self):
         if (
             self.prompt_profile not in PROMPT_PROFILES
+            or self.plan_policy not in PLAN_POLICIES
             or type(self.plan_retries) is not int
             or self.plan_retries not in (0, 1)
         ):
@@ -129,6 +138,7 @@ class Runtime:
                     "world_at_cut": self.world_at_cut,
                     "prompt_profile": self.prompt_profile,
                     "plan_retries": self.plan_retries,
+                    "plan_policy": self.plan_policy,
                 }
             )
 

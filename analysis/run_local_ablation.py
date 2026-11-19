@@ -34,6 +34,14 @@ ARMS = {
     "evidence-r0": ("evidence", 0),
     "evidence-r1": ("evidence", 1),
     "report-r1": ("report-evidence", 1),
+    "plan-nonempty": ("report-evidence", 1),
+    "plan-catalog": ("report-evidence", 1),
+    "plan-both": ("report-evidence", 1),
+}
+PLANNER_ARMS = {
+    "plan-nonempty": "nonempty",
+    "plan-catalog": "catalog",
+    "plan-both": "nonempty-catalog",
 }
 DEFAULT_ARMS = ("original-r0", "original-r1", "evidence-r0", "evidence-r1")
 CACHE_VERSION = 1
@@ -46,7 +54,9 @@ def digest(value):
 
 
 def methods_for_arm(arm, *, selective_only=False, full_methods=False):
-    if not selective_only and (arm == "evidence-r1" or (arm == "report-r1" and full_methods)):
+    if not selective_only and (
+        arm == "evidence-r1" or (full_methods and (arm == "report-r1" or arm in PLANNER_ARMS))
+    ):
         return (*METHODS, *ABLATIONS)
     return ("selective",)
 
@@ -314,7 +324,9 @@ def main():
     parser.add_argument("--arms", choices=ARMS, nargs="+", default=list(DEFAULT_ARMS))
     parser.add_argument("--selective-only", action="store_true")
     parser.add_argument(
-        "--full-methods", action="store_true", help="Include all seven methods for report-r1"
+        "--full-methods",
+        action="store_true",
+        help="Include all seven methods for report and planner arms",
     )
     parser.add_argument("--templates", nargs="+")
     parser.add_argument("--limit", type=int)
@@ -405,6 +417,7 @@ def main():
     write_json(manifest_path, manifest)
     for arm in args.arms:
         profile, retries = ARMS[arm]
+        plan_policy = PLANNER_ARMS.get(arm, "original")
         methods = methods_for_arm(
             arm, selective_only=args.selective_only, full_methods=args.full_methods
         )
@@ -413,6 +426,7 @@ def main():
         manifest["arms"][arm] = {
             "prompt_profile": profile,
             "plan_retries": retries,
+            "plan_policy": plan_policy,
             "methods": list(methods),
             "status": "running",
         }
@@ -432,6 +446,7 @@ def main():
                 world_seed=args.world_seed,
                 prompt_profile=profile,
                 plan_retries=retries,
+                plan_policy=plan_policy,
             )
         except BaseException:
             manifest["arms"][arm]["status"] = "interrupted"

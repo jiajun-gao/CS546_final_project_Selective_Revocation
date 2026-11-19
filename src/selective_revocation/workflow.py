@@ -10,7 +10,12 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from .models import EVIDENCE_STAGE_INSTRUCTIONS, REPORT_EVIDENCE_INSTRUCTION, ResponseError
+from .models import (
+    EVIDENCE_STAGE_INSTRUCTIONS,
+    REPORT_EVIDENCE_INSTRUCTION,
+    ResponseError,
+    plan_instruction,
+)
 from .runtime import Denied, Runtime
 from .scenarios import Case, make_runtime
 
@@ -71,7 +76,7 @@ def build_graph(rt: Runtime, case: Case):
                     "coordinator",
                     [],
                     available_sources=available,
-                    instruction=instruction,
+                    instruction=plan_instruction(instruction, available, rt.plan_policy),
                     remember=False,
                 )
             except ResponseError as exc:
@@ -312,10 +317,17 @@ def prepare(
     seed=0,
     prompt_profile="original",
     plan_retries=0,
+    plan_policy="original",
     on_prefix_error=None,
 ):
     rt = make_runtime(
-        case, backend, budget, seed=seed, prompt_profile=prompt_profile, plan_retries=plan_retries
+        case,
+        backend,
+        budget,
+        seed=seed,
+        prompt_profile=prompt_profile,
+        plan_retries=plan_retries,
+        plan_policy=plan_policy,
     )
     try:
         graph = build_graph(rt, case)

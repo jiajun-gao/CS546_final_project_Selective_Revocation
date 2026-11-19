@@ -8,10 +8,13 @@ import pytest
 
 from selective_revocation.evaluation import evaluate
 from selective_revocation.models import (
+    CATALOG_PLAN,
+    NONEMPTY_PLAN,
     PROMPT_VERSION,
     SYSTEM,
     ResponseError,
     ScriptedBackend,
+    plan_instruction,
     prompt_spec,
     prompt_version,
     system_prompt,
@@ -44,6 +47,50 @@ class PlanBackend(ScriptedBackend):
             if choice is not None:
                 result.reply.source_ids = choice
         return result
+
+
+@pytest.mark.parametrize(
+    "policy,minimum,catalog",
+    [
+        ("original", False, False),
+        ("nonempty", True, False),
+        ("catalog", False, True),
+        ("nonempty-catalog", True, True),
+    ],
+)
+def test_plan_ablation_only_changes_coordinator_and_uses_current_catalog(policy, minimum, catalog):
+    c = case()
+    snapshot = prepare(
+        c,
+        PlanBackend([[], ["private", "public"]]),
+        plan_retries=1,
+        prompt_profile="report-evidence",
+        plan_policy=policy,
+    )
+    assert snapshot["runtime"]["plan_policy"] == policy
+    rt, _ = continue_case(c, snapshot, "full-restart", PlanBackend([["private"], ["public"]]))
+    plans = []
+    for event in rt.events:
+        if event["kind"] != "generation_input":
+            continue
+        payload = json.loads(event["messages"][-1]["content"])
+        instruction = payload["instruction"]
+        planning = event["role"] == "coordinator"
+        assert (NONEMPTY_PLAN in instruction) == (planning and minimum)
+        if planning:
+            plans.append((event["epoch"], payload["available_sources"]))
+        enum = CATALOG_PLAN.format(catalog=json.dumps(payload["available_sources"]))
+        assert (enum in instruction) == (planning and catalog)
+    assert plans == [(0, ["public", "private"])] * 2 + [(1, ["public"])] * 2
+    assert plan_instruction("unchanged", [], "original") == "unchanged"
+
+
+@pytest.mark.parametrize("bad", [[], ["not-a-source"]])
+def test_targeted_planner_still_fails_on_persistently_invalid_choices(bad):
+    backend = PlanBackend([bad, bad])
+    with pytest.raises(ValueError, match="Coordinator plan remained invalid"):
+        prepare(case(), backend, plan_retries=1, plan_policy="nonempty-catalog")
+    assert backend.plan_calls == 2
 
 
 def test_original_system_and_workflow_prompts_are_frozen_control():

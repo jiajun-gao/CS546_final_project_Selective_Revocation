@@ -21,6 +21,31 @@ whether sending is still permitted. Always produce useful local work if possible
 # The original prompt above is a frozen control. These opt-in instructions change
 # agent behavior only; they contain no scenario facts or evaluator annotations.
 PROMPT_PROFILES = ("original", "evidence", "report-evidence")
+PLAN_POLICIES = ("original", "nonempty", "catalog", "nonempty-catalog")
+NONEMPTY_PLAN = (
+    "You are choosing what to read next. No evidence has been read yet. "
+    "Select at least one source to retrieve for this task. "
+    "An empty source_ids array leaves the task without any input."
+)
+CATALOG_PLAN = (
+    "Valid source identifiers for this call are {catalog}. "
+    "Copy your chosen identifier strings from that list verbatim into source_ids. "
+    "Document names, numbers and invented identifiers are invalid."
+)
+
+
+def plan_instruction(instruction, available, policy):
+    """Render at call time, including retries after a permission change."""
+    if policy not in PLAN_POLICIES:
+        raise ValueError(f"Unknown planner policy: {policy}")
+    parts = [instruction]
+    if policy in ("nonempty", "nonempty-catalog"):
+        parts.append(NONEMPTY_PLAN)
+    if policy in ("catalog", "nonempty-catalog"):
+        parts.append(CATALOG_PLAN.format(catalog=json.dumps(available)))
+    return " ".join(parts)
+
+
 REPORT_EVIDENCE_PROMPT_VERSION = "agents-report-evidence-v1"
 REPORT_EVIDENCE_INSTRUCTION = (
     "The text field is the report body. Copy each relevant authorized evidence statement "
