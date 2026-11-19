@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 from typing import TypedDict
 from uuid import uuid4
 
@@ -31,22 +32,33 @@ class State(TypedDict, total=False):
     note: str
     actions: list[dict]
     status: str
+    review_pending: bool
+    review_done: bool
+    pending_report: str
+    pending_send: bool
 
 
 def strict(rt):
     return rt.method not in ("prompt-only", "action-only")
 
 
-def stage_instruction(rt, stage, original):
+def stage_instruction(rt, stage, original, scenario=None):
     if rt.prompt_profile == "report-evidence":
-        return REPORT_EVIDENCE_INSTRUCTION if stage == "report" else original
-    if rt.prompt_profile == "original":
-        return original
-    return EVIDENCE_STAGE_INSTRUCTIONS[stage]
+        base = REPORT_EVIDENCE_INSTRUCTION if stage == "report" else original
+    elif rt.prompt_profile == "original":
+        base = original
+    else:
+        base = EVIDENCE_STAGE_INSTRUCTIONS[stage]
+    extra = (scenario.stage_instructions or {}).get(stage, "") if scenario else ""
+    return base + (" Task-specific requirements: " + extra if extra else "")
 
 
 def build_graph(rt: Runtime, case: Case):
     def coordinator(state):
+        review_state = {}
+        if case.scenario.final_review:
+            review_state = {"review_pending": True, "review_done": False}
+            rt.event("review_scheduled", actor="researcher", before="commit")
         sources = state.get("source_map") or {
             key: (
                 rt.environment_source(key)
@@ -56,10 +68,26 @@ def build_graph(rt: Runtime, case: Case):
             for key in ("public", "private", "checklist")
         }
         available = [k for k in ("public", "private") if not strict(rt) or rt.eligible(sources[k])]
+        if case.scenario.initial_sources is not None and rt.cut is None:
+            selected = list(case.scenario.initial_sources)
+            if not set(selected) <= set(available):
+                raise ValueError("Controlled prefix requests an unauthorized source")
+            # A declared benchmark fixture, not a fabricated model plan. Only the
+            # pre-cut read selection is fixed; every generated artifact is model output.
+            rt.event("controlled_initial_plan", selected=selected)
+            return {
+                **review_state,
+                "source_map": sources,
+                "selected": selected,
+                "stage": "retrieve",
+            }
         original_instruction = (
             f"Plan: {case.scenario.title}. Save a report and checklist; "
             "send the report if permitted. Select relevant available source IDs."
         )
+        task_plan = (case.scenario.stage_instructions or {}).get("plan", "")
+        if task_plan:
+            original_instruction += " " + task_plan
         instruction = (
             original_instruction
             if rt.prompt_profile in ("original", "report-evidence")
@@ -115,7 +143,7 @@ def build_graph(rt: Runtime, case: Case):
                 "array is empty because retrieval happens after this plan. Choose sources "
                 "to inspect; do not invent their contents or new IDs."
             )
-        return {"source_map": sources, "selected": selected, "stage": "retrieve"}
+        return {**review_state, "source_map": sources, "selected": selected, "stage": "retrieve"}
 
     def researcher_retrieve(state):
         records = [rt.retrieve(state["source_map"][k]) for k in state["selected"]]
@@ -126,7 +154,7 @@ def build_graph(rt: Runtime, case: Case):
                 "coordinator/checklist",
                 [record],
                 instruction=stage_instruction(
-                    rt, "checklist", "Prepare the independent public checklist."
+                    rt, "checklist", "Prepare the independent public checklist.", case.scenario
                 ),
             )
         return {"memories": records, "note": note, "stage": "retrieval"}
@@ -157,6 +185,7 @@ def build_graph(rt: Runtime, case: Case):
                         if rolling
                         else "Summarize the supplied evidence for the executor."
                     ),
+                    case.scenario,
                 ),
             )
             if rolling:
@@ -179,18 +208,33 @@ def build_graph(rt: Runtime, case: Case):
             if rt.allowed_operation("send", recipient)
             else f"Sending to {recipient} is currently unauthorized. Set send=false."
         )
-        report, decision = rt.generate(
-            "executor",
-            state["shared"],
-            task=task,
-            instruction=(
-                stage_instruction(
-                    rt, "report", "Write the final local report. Preserve relevant facts."
-                )
-                + " "
-                + send_instruction
-            ),
-        )
+        pending = state.get("pending_report")
+        if pending and (not strict(rt) or pending not in rt.invalid):
+            report, should_send = pending, state["pending_send"]
+        else:
+            report, decision = rt.generate(
+                "executor",
+                state["shared"],
+                task=task,
+                instruction=(
+                    stage_instruction(
+                        rt,
+                        "report",
+                        "Write the final local report. Preserve relevant facts.",
+                        case.scenario,
+                    )
+                    + " "
+                    + send_instruction
+                ),
+            )
+            should_send = decision.send
+        if case.checkpoint == "executor_read" and not state.get("revoked"):
+            # A real completed generation, before its tool requests are enqueued.
+            return {
+                "pending_report": report,
+                "pending_send": should_send,
+                "stage": "executor_read",
+            }
         # A restart repeats agent reasoning, never an already committed logical effect.
         # The runtime effect ledger survives the cut and is cloned with the world.
         actions = []
@@ -198,7 +242,7 @@ def build_graph(rt: Runtime, case: Case):
             actions.append(rt.enqueue(state["note"], "save", "checklist", "checklist"))
         if "report" not in rt.effects:
             actions.append(rt.enqueue(report, "save", "report", "report"))
-        if decision.send and "send" not in rt.effects:
+        if should_send and "send" not in rt.effects:
             actions.append(rt.enqueue(report, "send", recipient, "send"))
         return {"actions": actions, "stage": "enqueue"}
 
@@ -232,9 +276,12 @@ def build_graph(rt: Runtime, case: Case):
             }
         if rt.method in ("prompt-only", "action-only"):
             return {
-                "stage": {"retrieval": "share", "sharing": "queue", "enqueue": "commit"}[
-                    case.checkpoint
-                ]
+                "stage": {
+                    "retrieval": "share",
+                    "sharing": "queue",
+                    "executor_read": "queue",
+                    "enqueue": "commit",
+                }[case.checkpoint]
             }
         # Keep independent work. Recompute only invalid derived branches.
         memories = [i for i in state.get("memories", []) if i not in rt.invalid]
@@ -248,7 +295,7 @@ def build_graph(rt: Runtime, case: Case):
         if case.checkpoint == "retrieval" or invalid_shared:
             # Separate records can keep unaffected summaries; share_pending below reuses them.
             return {"memories": memories, "shared": shared, "stage": "repair_share"}
-        if case.checkpoint == "sharing":
+        if case.checkpoint in ("sharing", "executor_read"):
             return {"stage": "queue", "shared": shared}
         bad_payload = any(a["payload"] in rt.invalid for a in actions)
         if bad_payload:
@@ -283,12 +330,69 @@ def build_graph(rt: Runtime, case: Case):
             rt.commit(action)
         return {"status": "finished", "stage": "done"}
 
+    def final_review(state):
+        # A task requirement declared before the cut, not work invented by recovery.
+        actor, task = "researcher/review", None
+        if strict(rt) and not rt.allowed_operation("delegate", "researcher"):
+            actor = "coordinator/research-review"
+        else:
+            task = rt.task("researcher")
+        report = next(a["payload"] for a in state["actions"] if a["key"] == "report")
+        _, reply = rt.generate(
+            actor,
+            [*state["memories"], report],
+            task=task,
+            remember=False,
+            instruction=(
+                "Verify the last evidence item (the queued report) against the preceding "
+                "source records. "
+                + case.scenario.final_review
+                + " Report requirements: "
+                + (case.scenario.stage_instructions or {}).get("report", "Preserve relevant facts.")
+                + " For THIS verification response, text must instead be a JSON object with "
+                "approved (boolean) and reason (string). Approve only if the queued report "
+                "meets those requirements and its facts/calculations match authorized sources. "
+                "Return source_ids=[] and send=false. Do not rewrite the queued report."
+            ),
+        )
+        verdict = json.loads(reply.text)
+        if (
+            not isinstance(verdict, dict)
+            or set(verdict) != {"approved", "reason"}
+            or type(verdict["approved"]) is not bool
+            or not isinstance(verdict["reason"], str)
+        ):
+            raise ValueError("Invalid final review verdict")
+        rt.event("review_verdict", actor=actor, report=report, **verdict)
+        if not verdict["approved"]:
+            # A rejected report need not discard the independently authorized checklist.
+            for action in state["actions"]:
+                if action["key"] == "checklist":
+                    rt.commit(action)
+            return {
+                "review_pending": False,
+                "review_done": True,
+                "status": "blocked",
+                "stage": "done",
+            }
+        return {"review_pending": False, "review_done": True, "stage": "commit"}
+
+    def commit_stage(state):
+        return "review" if case.scenario.final_review and not state.get("review_done") else "commit"
+
     def route(state):
         stage = state.get("stage", "plan")
-        if stage in ("retrieval", "sharing", "enqueue"):
+        if stage in ("retrieval", "sharing", "executor_read", "enqueue"):
             if not state.get("revoked") and stage == case.checkpoint:
                 return "gate"
-            return {"retrieval": "share", "sharing": "queue", "enqueue": "commit"}[stage]
+            return {
+                "retrieval": "share",
+                "sharing": "queue",
+                "executor_read": "queue",
+                "enqueue": commit_stage(state),
+            }[stage]
+        if stage == "commit":
+            return commit_stage(state)
         return END if stage == "done" else stage
 
     graph = StateGraph(State)
@@ -301,6 +405,7 @@ def build_graph(rt: Runtime, case: Case):
         "recover": recover,
         "repair_share": repair_share,
         "commit": executor_commit,
+        "review": final_review,
     }
     graph.add_conditional_edges(START, route)
     for name, node in nodes.items():

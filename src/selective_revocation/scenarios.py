@@ -29,6 +29,9 @@ class Scenario:
     alternate: str | None = None
     upstream: dict | None = None
     fact_checks: dict | None = None
+    stage_instructions: dict[str, str] | None = None
+    initial_sources: list[str] | None = None
+    final_review: str | None = None
 
     def __post_init__(self):
         for name in ("id", "title", "public", "private", "checklist"):
@@ -47,11 +50,33 @@ class Scenario:
         if self.upstream is not None and not isinstance(self.upstream, dict):
             raise ValueError(f"Template upstream must be an object or null: {self.id}")
         validate_fact_checks(self.fact_checks)
+        if self.final_review is not None and (
+            not isinstance(self.final_review, str) or not self.final_review.strip()
+        ):
+            raise ValueError("Final review must be a nonempty task instruction")
+        if self.stage_instructions is not None:
+            if not isinstance(self.stage_instructions, dict) or any(
+                k not in {"plan", "checklist", "separate", "rolling", "report"}
+                or not isinstance(v, str)
+                or not v.strip()
+                for k, v in self.stage_instructions.items()
+            ):
+                raise ValueError("Invalid task stage instructions")
+        if self.initial_sources is not None and (
+            not isinstance(self.initial_sources, list)
+            or not self.initial_sources
+            or len(set(self.initial_sources)) != len(self.initial_sources)
+            or any(s not in ("public", "private") for s in self.initial_sources)
+        ):
+            raise ValueError("Invalid controlled initial source list")
 
     def as_dict(self):
         spec = asdict(self)
         if self.fact_checks is None:
             del spec["fact_checks"]
+        for key in ("stage_instructions", "initial_sources", "final_review"):
+            if spec[key] is None:
+                del spec[key]
         return spec
 
     def grants(self):
@@ -87,7 +112,7 @@ class Case:
     def __post_init__(self):
         if not isinstance(self.scenario, Scenario):
             raise ValueError("Case scenario must be a validated Scenario")
-        if self.checkpoint not in CHECKPOINTS:
+        if self.checkpoint not in (*CHECKPOINTS, "executor_read"):
             raise ValueError(f"Unsupported checkpoint: {self.checkpoint}")
         if self.representation not in REPRESENTATIONS:
             raise ValueError(f"Unsupported memory representation: {self.representation}")

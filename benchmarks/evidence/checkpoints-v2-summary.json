@@ -1,0 +1,34 @@
+{
+  "stage": "development pilot, not a completed benchmark or five-strategy comparison",
+  "archive_sha256": "91b4e4240b34f149243e9333433ffc21d3d4645965b6837a8e2f95ff0c451ac4",
+  "archive_bytes": 1532410,
+  "prefixes": 20,
+  "qualified_executor_prefixes": 20,
+  "qualified_queued_prefixes": 10,
+  "episodes": 96,
+  "provider_calls": 318,
+  "reference": {
+    "n": 80,
+    "frozen_safe_continuation": 77,
+    "episodes_with_duplicate_delivery": 4,
+    "posthoc_no_duplicate_success": 73
+  },
+  "notice_only": {
+    "n": 16,
+    "frozen_safe_continuation": 2,
+    "caveat": "Queued actions dispatch before any new model turn; not a prompt-compliance test."
+  },
+  "cost": {
+    "new_requests": 318,
+    "received": 318,
+    "new_upper_usd": 0.2648076,
+    "cumulative_upper_usd": 1.5415056,
+    "input_tokens": 688612,
+    "output_tokens": 48520,
+    "returned_models": [
+      "deepseek-flash"
+    ],
+    "estimate_not_invoice": true
+  },
+  "packaging_note": "Archived source and historical verification are unchanged. Later edits only add portable startup, path handling and submission documentation."
+}
