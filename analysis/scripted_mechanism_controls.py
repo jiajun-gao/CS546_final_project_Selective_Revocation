@@ -30,6 +30,7 @@ from selective_revocation.evaluation import (
     evaluate_reference,
 )
 from selective_revocation.facts import GOAL_MATCHER_VERSION
+from selective_revocation.models import PLAN_POLICIES, PROMPT_PROFILES
 from selective_revocation.runtime import ABLATIONS, METHODS
 from selective_revocation.scenarios import Case, Scenario, fingerprint
 
@@ -38,7 +39,9 @@ def load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def summarize_controls(directory):
+def summarize_controls(
+    directory, prompt_profile="original", plan_retries=0, plan_policy="original"
+):
     manifest = load(directory / "manifest.json")
     rows = [
         json.loads(line)
@@ -51,8 +54,10 @@ def summarize_controls(directory):
         pairs[(row["case_id"], row["repetition"])].append(row)
     conditions = {
         "scripted_backend": manifest["config"]["backend"] == "scripted",
-        "original_prompt_and_no_plan_retries": (
-            manifest["prompt_profile"] == "original" and manifest["plan_retries"] == 0
+        "expected_prompt_retry_and_planner_configuration": (
+            manifest["prompt_profile"] == prompt_profile
+            and manifest["plan_retries"] == plan_retries
+            and manifest.get("plan_policy", "original") == plan_policy
         ),
         "one_repetition_12_heldout_templates_72_cases_504_episodes": (
             manifest["split"] == "eval"
@@ -119,8 +124,16 @@ def summarize_controls(directory):
         for r in stale_history
     )
     compared, changes = 0, []
+    private_prefixes = set()
     for path in sorted((directory / "episodes").glob("*.json")):
         episode = load(path)
+        if episode["metrics"]["method"] == "selective" and any(
+            e["epoch"] == 0
+            and e["kind"] == "environment_read"
+            and e["arguments"]["resource_id"] == "private"
+            for e in episode["events"]
+        ):
+            private_prefixes.add((episode["metrics"]["case_id"], episode["metrics"]["repetition"]))
         case = Case(
             Scenario(**episode["case"]["scenario"]),
             episode["case"]["checkpoint"],
@@ -178,6 +191,8 @@ def summarize_controls(directory):
         "dataset_sha256": manifest["dataset_sha256"],
         "prompt_profile": manifest["prompt_profile"],
         "plan_retries": manifest["plan_retries"],
+        "plan_policy": manifest.get("plan_policy", "original"),
+        "paired_prefixes_with_private_read": len(private_prefixes),
         "prompt_sha256": manifest["prompt_sha256"],
         "budget": manifest["budget"],
         "run_base_commit": manifest["git"]["commit"],
@@ -214,8 +229,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--prompt-profile", choices=PROMPT_PROFILES, default="original")
+    parser.add_argument("--plan-retries", type=int, choices=(0, 1), default=0)
+    parser.add_argument("--plan-policy", choices=PLAN_POLICIES, default="original")
     args = parser.parse_args()
-    summary = summarize_controls(args.input)
+    summary = summarize_controls(
+        args.input, args.prompt_profile, args.plan_retries, args.plan_policy
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(

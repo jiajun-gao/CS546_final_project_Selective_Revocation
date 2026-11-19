@@ -10,6 +10,8 @@ The coordinator plans the work, the researcher gathers evidence, and the executo
 
 ## Quick start
 
+For the updated coordinator, use `--prompt-profile report-evidence --plan-retries 1 --plan-policy catalog`. On the 72 reused Qwen evaluation cases this raised mean authorized completion from 20.83% to 91.67%. Selective had 0/72 audited violations with the catalog. The branch includes a four-arm ablation, a mixed-source safety control and commands for the team's Luna API configuration. [Coordinator study and reproduction](docs/coordinator-selection.md)
+
 Use Python 3.11 and `uv`. From a fresh checkout, open the repository root in your terminal.
 
 ```sh

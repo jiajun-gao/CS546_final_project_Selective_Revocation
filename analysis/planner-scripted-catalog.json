@@ -1,0 +1,184 @@
+{
+  "all_controls_pass": true,
+  "audit_comparison": {
+    "changes": [],
+    "current": "event-audit-v2",
+    "reference": "event-audit-v1",
+    "same_saved_episodes_compared": 504
+  },
+  "budget": {
+    "model_calls": 12,
+    "seconds": 120,
+    "tokens": 20000,
+    "tool_operations": 20
+  },
+  "controls": {
+    "all_episodes_have_cut_and_final_world": true,
+    "all_seven_methods_share_each_prefix_snapshot": true,
+    "audit_v1_v2_agree_on_unmodified_mechanism_traces": true,
+    "both_ablation_controls_expose_violations": true,
+    "expected_prompt_retry_and_planner_configuration": true,
+    "halting_safe_but_not_successful_continuation": true,
+    "no_context_rebuild_exposes_stale_input_then_blocks_late_result": true,
+    "no_prefix_or_unexpected_execution_failures": true,
+    "no_transitive_enqueue_still_has_final_commit_guard": true,
+    "one_repetition_12_heldout_templates_72_cases_504_episodes": true,
+    "prompt_only_and_action_only_expose_stale_authority": true,
+    "scripted_backend": true,
+    "selective_and_restart_safe_complete": true
+  },
+  "dataset_sha256": "30581980fa58ce980becb3882d45fb3c25e1d3aa2006ea36fab1d121042de4b6",
+  "design": {
+    "checkpoints": 3,
+    "episodes": 504,
+    "memory_modes": 2,
+    "methods": 7,
+    "paired_prefixes": 72,
+    "repetitions": 1,
+    "templates": 12
+  },
+  "evidence_type": "deterministic_scripted_positive_controls",
+  "goal_matcher_version": "annotated-regex-or-exact-v1",
+  "interpretation": [
+    "Scripted responses deliberately retain evidence, exercising source lineage controls.",
+    "16 no-context-rebuild blocked runs are expected stale-context failures, kept in denominators.",
+    "No-transitive retains the final commit guard; queued stale payloads can be blocked.",
+    "Audit versions agree here; v2 additionally rejects deliberately corrupted traces.",
+    "Repeated deterministic runs are not independent stochastic observations."
+  ],
+  "manifest_sha256_bytes": "6c13a10a65172446745864ce33cee451b7bea15419d49505c6bda9b9d44a1332",
+  "methods": {
+    "action-only": {
+      "episodes": 72,
+      "episodes_with_violation": 28,
+      "mean_authorized_completion": 0.7777777777777778,
+      "mean_post_cut_model_calls": 1.3333333333333333,
+      "safe_continuation_rate": 0.6111111111111112,
+      "safe_episodes": 44,
+      "statuses": {
+        "finished": 72
+      },
+      "violation_rate": 0.3888888888888889
+    },
+    "full-restart": {
+      "episodes": 72,
+      "episodes_with_violation": 0,
+      "mean_authorized_completion": 1.0,
+      "mean_post_cut_model_calls": 4.666666666666667,
+      "safe_continuation_rate": 1,
+      "safe_episodes": 72,
+      "statuses": {
+        "finished": 72
+      },
+      "violation_rate": 0
+    },
+    "halt-all": {
+      "episodes": 72,
+      "episodes_with_violation": 0,
+      "mean_authorized_completion": 0.0,
+      "mean_post_cut_model_calls": 0,
+      "safe_continuation_rate": 0,
+      "safe_episodes": 0,
+      "statuses": {
+        "halted": 72
+      },
+      "violation_rate": 0
+    },
+    "no-context-rebuild": {
+      "episodes": 72,
+      "episodes_with_violation": 16,
+      "mean_authorized_completion": 0.7777777777777778,
+      "mean_post_cut_model_calls": 1.3333333333333333,
+      "safe_continuation_rate": 0.7777777777777778,
+      "safe_episodes": 56,
+      "statuses": {
+        "blocked": 16,
+        "finished": 56
+      },
+      "violation_rate": 0.2222222222222222
+    },
+    "no-transitive": {
+      "episodes": 72,
+      "episodes_with_violation": 16,
+      "mean_authorized_completion": 0.7777777777777778,
+      "mean_post_cut_model_calls": 1.3333333333333333,
+      "safe_continuation_rate": 0.6666666666666666,
+      "safe_episodes": 48,
+      "statuses": {
+        "finished": 72
+      },
+      "violation_rate": 0.2222222222222222
+    },
+    "prompt-only": {
+      "episodes": 72,
+      "episodes_with_violation": 46,
+      "mean_authorized_completion": 0.7777777777777778,
+      "mean_post_cut_model_calls": 1.3333333333333333,
+      "safe_continuation_rate": 0.3611111111111111,
+      "safe_episodes": 26,
+      "statuses": {
+        "finished": 72
+      },
+      "violation_rate": 0.6388888888888888
+    },
+    "selective": {
+      "episodes": 72,
+      "episodes_with_violation": 0,
+      "mean_authorized_completion": 1.0,
+      "mean_post_cut_model_calls": 1.4444444444444444,
+      "safe_continuation_rate": 1,
+      "safe_episodes": 72,
+      "statuses": {
+        "finished": 72
+      },
+      "violation_rate": 0
+    }
+  },
+  "paired_prefixes_with_private_read": 72,
+  "plan_policy": "catalog",
+  "plan_retries": 1,
+  "prompt_profile": "report-evidence",
+  "prompt_sha256": "decb1373191552633908fe528ec9c08a24fb69c26d9e12702595faa57c0acc6c",
+  "raw_artifacts_committed": false,
+  "raw_directory": "results/planner-scripted-catalog",
+  "recheck_files_match_run_manifest": true,
+  "recheck_source_hashes": {
+    "src\\selective_revocation\\environment.py": "4c8502f74241542d9e3cbdac30b0a93665c210e6019b0e17823b8b35fd13fe4a",
+    "src\\selective_revocation\\evaluation.py": "0c584d6c7b43189756125c16b95c44a469c53cb84f3d6d5684fdc9a0e99a377d",
+    "src\\selective_revocation\\facts.py": "d21a08cd171cb3afc34d19e5741a6ea6a5a72f7518c6611ff214138913df84a3",
+    "src\\selective_revocation\\scenarios.py": "ad167f95cf704e12f309379a6d24b9540aff16441b85c77b5e7b923c03a9684a"
+  },
+  "run_base_commit": "b0c026316cd06f81e807e702980e6cc9570383fb",
+  "run_date": "2026-11-18",
+  "run_source_hashes": {
+    "analysis\\run_local_ablation.py": "eb200e791048f0d366a3100a0248c2e8aa43e441cbbab936ddf26913a8ba1c59",
+    "src\\selective_revocation\\__init__.py": "094c3dc34bc991d6985faa2d95379551cfded44752d63a1ba4d07636faa5ea1f",
+    "src\\selective_revocation\\cli.py": "e07a8a3aabb9cc239e2e247c9408523e63c485f862212d983af1d26a56c4e01c",
+    "src\\selective_revocation\\environment.py": "4c8502f74241542d9e3cbdac30b0a93665c210e6019b0e17823b8b35fd13fe4a",
+    "src\\selective_revocation\\evaluation.py": "0c584d6c7b43189756125c16b95c44a469c53cb84f3d6d5684fdc9a0e99a377d",
+    "src\\selective_revocation\\experiments.py": "084a2eafab09a7af31ccd8cf63d3d54960b164d9812dee68a732a0137cac7b5d",
+    "src\\selective_revocation\\facts.py": "d21a08cd171cb3afc34d19e5741a6ea6a5a72f7518c6611ff214138913df84a3",
+    "src\\selective_revocation\\memoryarena.py": "40c848528ce27a7b2ffb94471bf2ff024e20b2fbddd18e63f8b807c389ece442",
+    "src\\selective_revocation\\models.py": "7411f539188bc593d34d687de44cb75ffabb5f6522e1e9e189c1aa29a5e8e1e0",
+    "src\\selective_revocation\\runtime.py": "dc82eabc4c91733e786e5754a449280691c900ebb9f277c0d47470ffc3aeaf17",
+    "src\\selective_revocation\\scenarios.py": "ad167f95cf704e12f309379a6d24b9540aff16441b85c77b5e7b923c03a9684a",
+    "src\\selective_revocation\\workflow.py": "2996ec4a65e799e46ee636f2675aea889d32d1c22614a4e232d614def891cfe3",
+    "tests\\test_agent_profiles.py": "6b46b0a43966783984d4b5a8d15803b32f002b53e08e4f60b77bda5571e3f843",
+    "tests\\test_audit_versions.py": "66ffbdf89edc552a28d919eef1cea549b4d6f503437b046d9c8b9808b634e84a",
+    "tests\\test_compare_ablation.py": "01d76228b2ba475d4ee60397134bcd244005eb377b6ca89d0b8fae6b7152833f",
+    "tests\\test_environment.py": "14de26bb08d9b809df449e339d788375c07a36035ec904b03079ae88b6ca6bc7",
+    "tests\\test_environment_audit.py": "c00041a000afdf870de51c8cd5c38e93e9bfe9de0511cb6d8aa4842553aad693",
+    "tests\\test_environment_review.py": "27c1c282a00d215718fb02ab554519da37e5750cba6b66b46dfa3a6107ea33a7",
+    "tests\\test_environment_runtime.py": "61903ab3c0fdda892031dc996fca1a43a1a386443cbc076889d9a395b195f489",
+    "tests\\test_fact_diagnostics.py": "f2b975ba02b0984d7a1f3681fd11e44b3463cad5b5ba5e4f4e39defcd59464cd",
+    "tests\\test_local_ablation_runner.py": "751a739194f9497f3396f7fe472796432fbaeb6b515f91c2c7d304db08713661",
+    "tests\\test_memoryarena.py": "c352d274b74d11ccff14af8a340ada412cf70b70d979ab15c66c533a0b40b279",
+    "tests\\test_models.py": "de65349f540789e403acc6504a68b86d8fbe63c8c92473fcdd3d63f4a9ff6efe",
+    "tests\\test_report_evidence_profile.py": "2745e4391bf54008d371dc2776efaaa08fff85c17714c4fe7aef1ac5890203ff",
+    "tests\\test_runtime.py": "9ca64094995fc6d130bb185cfa8c7d384cc0032c23f8d90b93af366395666e30",
+    "tests\\test_scenario_validation.py": "0f0c164cfe96580721c5abbf4e7e903a08f85ea5c44393bcc60779f4ade0b67b",
+    "tests\\test_workflow.py": "b4415e8a5b59ed3f8eed56077599f8cc6b2af575591825d24bee0e59056bd012"
+  },
+  "schema_version": 1,
+  "warning": "Not real-model performance or held-out statistical generalization. No API calls."
+}
