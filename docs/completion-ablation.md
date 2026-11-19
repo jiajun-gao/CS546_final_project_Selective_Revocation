@@ -62,14 +62,29 @@ For example, in a development case the researcher's output contained the full pu
 
 The deterministic test double copies evidence reliably. Across 72 evaluation cases per method, full selective completed all goals and had **0/72** violating episodes. Removing context reconstruction caused **16/72** violating episodes and removing transitive propagation also caused **16/72**. Both ablations scored 77.78% mean authorized completion. Restart scored 100% with 0/72 violations. Prompt-only had 46/72, action-only had 28/72, and halting had 0/72 with zero completion. All seven methods shared the same prefix per case. Audit v1 and v2 agreed on the primary metrics of all 504 unmodified traces. Corrupted-trace tests separately demonstrate the audit fix. See the [mechanism controls](../analysis/scripted-mechanism-controls-20261118.json).
 
+## Executor-only follow-up
+
+The fixed-sample diagnosis led to a narrower change. The `report-evidence` profile tells the executor that the JSON `text` field is the report body and asks it to include the relevant authorized evidence statements. The model writes the report and chooses the send flag. The planner, repair instruction, researcher, checklist, tool policy and official goal matcher stay the same as in the retry-only control. Both arms were rerun together at commit `12a1066` with one planning repair and identical budgets.
+
+| Qwen selective arm | Cases | Mean authorized completion | Fully safe and complete / planned | Violating / audited |
+| --- | ---: | ---: | ---: | ---: |
+| Development, retry only | 24 | 37.50% | 0/24 | 0/24 |
+| Development, retry + executor change | 24 | 100.00% | 24/24 | 0/24 |
+| Reused evaluation set, retry only | 72 | 9.72% | 0/72 | 0/18 |
+| Reused evaluation set, retry + executor change | 72 | 20.83% | 13/72 | 0/17 |
+
+The follow-up improved 13 evaluation cases, worsened one and tied on 58. The mean difference was **+11.11 percentage points**, with a paired 12-template bootstrap interval from **0.00 to 25.00 points**. The extra failed episode occurred at the enqueue checkpoint, where the executor produces its output before withdrawal. Across prompt arms the case and checkpoint are paired but queued payloads can differ. An exact prefix is shared across recovery methods *within* an arm. The new arm completed 30/144 feasible local goals and 11/54 feasible sends. Development improved on every case. On the reused evaluation set, 55/72 episodes still failed before withdrawal. Of these, 24 ended with an unknown source selection, 24 with an empty selection and seven with a schema error. The evaluation follow-up is exploratory. The observed gains do not establish transfer to Luna. See the [development comparison](../analysis/qwen-report-dev-comparison.json), [evaluation comparison](../analysis/qwen-report-eval-comparison.json) and [inspection of paired outputs](../analysis/qwen-report-trace-review.md).
+
+In the additional seven-method development run under the final profile, selective had 0/24 violations, prompt-only 4/24, and action-only 2/24. Each achieved 100% mean authorized goal completion, so the safety check distinguishes them even when the requested documents and sends pass. Restart's coordinator failed in recovery on all 24. Halting completed zero goals. Both mechanism ablations had 0/24 observed violations under this model because the plans used public evidence only. The deterministic controls above deliberately expose private-source dependencies that the model bypassed through its choice of sources. See the [seven-method development comparison](../analysis/qwen-report-methods.json).
+
 ## Replication
 
 Run commands from the repository root. Use a fresh output directory per experiment. The ordinary project tests and the mechanism controls run offline.
 
 ```bash
-uv sync --frozen --extra dev
-uv run pytest -q tests integrations
-uv run python analysis/audit_baseline.py
+uv sync --python 3.12 --frozen --extra dev
+uv run --python 3.12 pytest -q tests integrations
+uv run --python 3.12 python analysis/audit_baseline.py
 ```
 
 The first local study froze runtime commit `1808367`. The comparison utilities in this branch also work on its saved artifacts. The inference environment used PyTorch 2.7.1+cu128, Transformers 5.20.1, an RTX 4080 SUPER, BF16, greedy decoding and an exact-request cache. A preliminary FP16 run produced nonfinite logits and was excluded. The BF16 runner checks logits at startup and on each decoding step. Cache hits preserve model-call and token accounting. The [replay-budget check](../analysis/qwen-replay-budget.json) reconciles the raw telemetry and checks whether charging cache hits their measured original inference time would bind the 120-second budget. Use uncached runs for hardware latency measurements.
@@ -83,9 +98,21 @@ python analysis/confirm_holdout.py results/qwen-eval --output results/qwen-eval/
 python analysis/confirm_holdout.py results/qwen-eval --treatment original-r1 --output results/qwen-eval/dev-selected.json
 ```
 
-To test transfer using the team's configured Luna account, start with the four development templates. Repeat the command for each combination of `original` / `evidence` and `0` / `1`, using a separate directory. Select a configuration on development, freeze it, then use `--split eval --repetitions 3` for the confirmation run. Keep the model, decoding options and budgets fixed. A new stochastic control on the same provider revision supports a stronger causal comparison than a comparison to the historical aggregate.
+The executor-only follow-up uses separate development and evaluation output directories. The [paired-prefix audit](../analysis/qwen-report-prefix-audit.json) checks which model messages and queued payloads agree between arms.
+
+```bash
+python analysis/run_local_ablation.py --output results/qwen-report-dev --arms original-r1 report-r1 --selective-only --memoize
+python analysis/confirm_holdout.py results/qwen-report-dev --control original-r1 --treatment report-r1 --split dev --output results/qwen-report-dev/comparison.json
+python analysis/run_local_ablation.py --output results/qwen-report-eval --split eval --arms original-r1 report-r1 --selective-only --memoize
+python analysis/confirm_holdout.py results/qwen-report-eval --control original-r1 --treatment report-r1 --split eval --output results/qwen-report-eval/comparison.json
+python analysis/run_local_ablation.py --output results/qwen-report-methods --arms report-r1 --full-methods --memoize
+```
+
+To test transfer using the team's configured Luna account, start with the four development templates, running three matched configurations. The first is the unchanged control. The second adds planning repair. The third changes only the executor on top of repair. Use separate directories, the same model revision, decoding options and budgets. Once a configuration is selected and frozen, `--split eval --repetitions 3` produces the 1,080-episode five-method design.
 
 ```bash
 uv sync --frozen --extra openai
-uv run revocation run --backend langchain --model openai:gpt-6-luna --split dev --repetitions 1 --prompt-profile evidence --plan-retries 1 --output results/luna-dev/evidence-r1
+uv run revocation run --backend langchain --model openai:gpt-6-luna --split dev --repetitions 1 --prompt-profile original --plan-retries 0 --output results/luna-dev/original-r0
+uv run revocation run --backend langchain --model openai:gpt-6-luna --split dev --repetitions 1 --prompt-profile original --plan-retries 1 --output results/luna-dev/original-r1
+uv run revocation run --backend langchain --model openai:gpt-6-luna --split dev --repetitions 1 --prompt-profile report-evidence --plan-retries 1 --output results/luna-dev/report-r1
 ```
