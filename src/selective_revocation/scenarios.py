@@ -140,11 +140,18 @@ def fingerprint(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def make_runtime(case, backend, budget=None, *, seed=0):
+def make_runtime(case, backend, budget=None, *, seed=0, prompt_profile="original", plan_retries=0):
     kwargs = {"budget": budget} if budget is not None else {}
     environment = ReportEnvironment()
     environment.reset(case.as_dict(), seed=seed)
-    rt = Runtime(case.scenario.grants(), backend, environment=environment, **kwargs)
+    rt = Runtime(
+        case.scenario.grants(),
+        backend,
+        environment=environment,
+        prompt_profile=prompt_profile,
+        plan_retries=plan_retries,
+        **kwargs,
+    )
     rt.event(
         "setup",
         case=case.as_dict(),
@@ -153,5 +160,7 @@ def make_runtime(case, backend, budget=None, *, seed=0):
         environment=environment.snapshot(),
         world=environment.final_state(),
         environment_seed=seed,
+        prompt_profile=prompt_profile,
+        plan_retries=plan_retries,
     )
     return rt

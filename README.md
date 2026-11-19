@@ -149,6 +149,7 @@ Strict safe continuation was 0% for every method. All 23 selective checklists ke
 
 - [Architecture and agent roles](docs/architecture.md) · [Architecture diagram](figures/system_architecture.png)
 - [Experiment protocol](docs/experiments.md) · [Dataset provenance](benchmarks/README.md)
+- [Completion audit, changes and ablation results](docs/completion-ablation.md)
 - [Environment setup](docs/local-integration.md) · [MemoryArena pilot](integrations/README.md)
 - [Proposal PDF](proposal/selective_revocation_proposal.pdf) · [LaTeX source](proposal/selective_revocation_proposal.tex) · [Presentation](slides/Selective_Revocation_ECE.pptx)
 
