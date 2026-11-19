@@ -1548,6 +1548,7 @@ benchmark = [
 dev = [
     { name = "pytest" },
     { name = "ruff" },
+    { name = "smolagents" },
 ]
 llm = [
     { name = "langchain" },
@@ -1568,6 +1569,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.7,<3" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8,<10" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.11" },
+    { name = "selective-revocation", extras = ["benchmark"], marker = "extra == 'dev'" },
     { name = "smolagents", marker = "extra == 'benchmark'", specifier = "==1.26.0" },
 ]
 provides-extras = ["llm", "openai", "anthropic", "dev", "benchmark"]
