@@ -187,4 +187,3 @@ python -m zipfile -e analysis/artifacts/luna-checkpoints-20261123.zip .
 $runs = (Get-ChildItem results/luna-checkpoint-eval-20261123 -Directory -Filter 'shard-*').FullName
 uv run --python 3.12 --frozen python analysis/checkpoint_report.py @runs --output results/luna-checkpoint-replay
 ```
-
