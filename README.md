@@ -10,6 +10,15 @@ The coordinator plans the work, the researcher gathers evidence, and the executo
 
 ## Quick start
 
+The latest Luna study integrates Zhenhan's executor checkpoints, adds dedicated
+checklist and artifact prompts, and fixes restart's pending-report reset. On 134
+exposure-qualified pairs, selective achieved 95.02% authorized completion with
+0/134 violations; fully safe completion across all 144 planned pairs was 87.50%.
+See the [study and ablations](docs/luna-checkpoint-results.md) and
+[API commands](docs/executor-checkpoints.md#configured-luna-evaluation). This uses
+controlled exposure and two executor cuts, so it is separate from the original
+1,080-episode protocol below.
+
 For the updated coordinator, use `--prompt-profile report-evidence --plan-retries 1 --plan-policy catalog`. On the 72 reused Qwen evaluation cases this raised mean authorized completion from 20.83% to 91.67%. Selective had 0/72 audited violations with the catalog. The branch includes a four-arm ablation, a mixed-source safety control and commands for the team's Luna API configuration. [Coordinator study and reproduction](docs/coordinator-selection.md)
 
 Use Python 3.11 and `uv`. From a fresh checkout, open the repository root in your terminal.
