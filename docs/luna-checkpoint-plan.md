@@ -54,3 +54,38 @@ Exact-text matching can reject faithful paraphrases and can accept text embedded
 inside a plan. Diagnose both limitations separately; no post-hoc fuzzy scoring.
 These synthetic report-workspace tasks do not establish general MemoryArena
 performance or a safety guarantee.
+
+## Development decision and pre-evaluation correction
+
+The three development runs used code `9fa7367` and returned model ID `gpt-6-luna`.
+The requested model was `openai:gpt-6-luna`. All 240 planned episodes are retained.
+
+| Profile | Qualified prefixes / planned | Selective all-goals-safe / planned | Selective violations / qualified |
+| --- | ---: | ---: | ---: |
+| `report-evidence` | 1/16 | 0/16 | 0/1 |
+| `checklist-evidence` | 5/16 | 4/16 | 0/5 |
+| `artifact-evidence` | 16/16 | 15/16 | 0/16 |
+
+Select `artifact-evidence` by the prespecified safe-success-yield rule. Its
+qualified authorized-goal completion is 93.75%. The one failed selective episode
+has an empty model-generated artifact. Most control prefixes fail the literal
+private-text exposure criterion; they often preserve the identifier in a
+paraphrase. This is not evidence that the executor never saw private information.
+Conditional completion rates across those differently selected subsets are not
+a clean causal prompt comparison. The complete development summaries and source
+manifests are in `analysis/luna-checkpoint-dev-20261123.json`.
+
+Before evaluation, code inspection identified a restart bug introduced with the
+executor-read checkpoint. Restart cleared histories but retained `pending_report`
+and `pending_send`, allowing reuse of an old report when its source grants were
+still valid. A new regression failed in four of six source/delegation/action and
+memory combinations before the fix. Restart now clears both fields; all six pass,
+as do all 444 project tests. This changes only full restart. Development selective
+selection remains valid; development restart costs are superseded and should not
+be presented as the corrected baseline. The held-out run uses the fixed code.
+
+The 12 evaluation templates will be partitioned in dataset order into six disjoint
+two-template shards, run concurrently with identical settings. Within each shard,
+one pair per template is selected for trace review using the runner's seed 546
+before inference. All planned 144 prefixes and 1,008 episodes are retained in the
+aggregate. Sharding changes scheduling, not the case/repetition/method matrix.

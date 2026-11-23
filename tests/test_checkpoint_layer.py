@@ -1,5 +1,6 @@
 import copy
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -10,6 +11,39 @@ from selective_revocation.evaluation import evaluate
 from selective_revocation.models import Reply, ScriptedBackend
 from selective_revocation.scenarios import Case, Scenario, cases
 from selective_revocation.workflow import continue_case, prepare
+
+
+@pytest.mark.parametrize("withdrawal", ("g-private", "g-research", "g-send"))
+@pytest.mark.parametrize("memory", ("separate", "rolling"))
+def test_restart_discards_pending_executor_report_and_send_decision(dining, withdrawal, memory):
+    class NoticeAwareBackend(ScriptedBackend):
+        def complete(self, messages, **kwargs):
+            result = super().complete(messages, **kwargs)
+            instruction = json.loads(messages[-1]["content"])["instruction"]
+            result.reply.send = "Set send=false." not in instruction
+            return result
+
+    case = Case(replace(dining, revoke=withdrawal), "executor_read", memory)
+    snapshot = prepare_checkpoint(case, "executor_read", NoticeAwareBackend())
+    old_report = snapshot["state"]["pending_report"]
+    assert snapshot["state"]["pending_send"]
+    runtime, status = continue_case(case, snapshot, "full-restart", NoticeAwareBackend())
+    post_events = runtime.events[runtime.cut :]
+    # A restart must author a fresh report even when the old report's sources are valid.
+    assert any(e["kind"] == "generation_input" and e["role"] == "executor" for e in post_events)
+    assert status == "finished"
+    assert runtime.effects["report"]["payload"] != old_report
+    executor_input = next(
+        e for e in post_events if e["kind"] == "generation_input" and e["role"] == "executor"
+    )
+    reply = next(
+        e["reply"]
+        for e in post_events
+        if e["kind"] == "generation_result" and e["context"] == executor_input["context"]
+    )
+    assert reply["send"] == (withdrawal != "g-send")
+    assert ("send" in runtime.effects) == (withdrawal != "g-send")
+    assert evaluate(case, runtime.events, runtime.effects, status)["safe_continuation"] == 1
 
 
 @pytest.fixture

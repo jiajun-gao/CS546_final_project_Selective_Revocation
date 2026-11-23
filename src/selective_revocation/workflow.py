@@ -278,6 +278,10 @@ def build_graph(rt: Runtime, case: Case):
                 "shared": [],
                 "actions": [],
                 "note": "",
+                # The executor-read cut holds generated work outside the histories.
+                # Restart must discard both the report and its pre-withdrawal decision.
+                "pending_report": "",
+                "pending_send": False,
                 "stage": "plan",
             }
         if rt.method in ("prompt-only", "action-only"):
