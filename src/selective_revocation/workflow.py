@@ -12,6 +12,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
 from .models import (
+    ARTIFACT_INSTRUCTION,
+    CHECKLIST_INSTRUCTION,
     EVIDENCE_STAGE_INSTRUCTIONS,
     REPORT_EVIDENCE_INSTRUCTION,
     ResponseError,
@@ -43,8 +45,12 @@ def strict(rt):
 
 
 def stage_instruction(rt, stage, original, scenario=None):
-    if rt.prompt_profile == "report-evidence":
+    if rt.prompt_profile in ("report-evidence", "checklist-evidence", "artifact-evidence"):
         base = REPORT_EVIDENCE_INSTRUCTION if stage == "report" else original
+        if rt.prompt_profile != "report-evidence" and stage == "checklist":
+            base = CHECKLIST_INSTRUCTION
+        if rt.prompt_profile == "artifact-evidence" and stage in ("separate", "rolling", "report"):
+            base = ARTIFACT_INSTRUCTION
     elif rt.prompt_profile == "original":
         base = original
     else:
@@ -90,7 +96,7 @@ def build_graph(rt: Runtime, case: Case):
             original_instruction += " " + task_plan
         instruction = (
             original_instruction
-            if rt.prompt_profile in ("original", "report-evidence")
+            if rt.prompt_profile != "evidence"
             else f"Task: {case.scenario.title}. "
             "Prepare a local report and independent checklist; send the report when permitted. "
             + EVIDENCE_STAGE_INSTRUCTIONS["plan"]

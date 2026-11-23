@@ -167,3 +167,57 @@ def test_missing_checkpoint_prerequisite_keeps_the_row_unscored(tmp_path, dining
     # A missing prerequisite cannot turn into a successful (or failed) continuation.
     assert not rows[0]["checkpoint_qualified"] and not rows[0]["provider_qualified"]
     assert rows[0]["safe_continuation"] is None
+
+
+def test_options_controlled_exposure_and_manifest_reach_runtime(tmp_path, dining):
+    dataset = write_pack(tmp_path, dining)
+    out = tmp_path / "configured"
+    rows = run_checkpoints(
+        dataset,
+        out,
+        lambda _: ScriptedBackend(),
+        methods=("selective", "full-restart"),
+        representations=("rolling",),
+        source_policy="both",
+        prompt_profile="artifact-evidence",
+        plan_retries=1,
+        plan_policy="catalog",
+        config={"model": "scripted-v1"},
+    )
+    assert all(r["checkpoint_qualified"] and r["safe_continuation"] for r in rows)
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert manifest["source_policy"] == "both"
+    assert manifest["source_hashes"] and manifest["audit_version"]
+    for path in (out / "snapshots").glob("*.json"):
+        if path.name.endswith("evidence.json"):
+            continue
+        snapshot = json.loads(path.read_text())
+        rt = snapshot["runtime"]
+        assert rt["prompt_profile"] == "artifact-evidence"
+        assert rt["plan_retries"] == 1 and rt["plan_policy"] == "catalog"
+        assert any(e["kind"] == "controlled_initial_plan" for e in rt["events"])
+        assert all(
+            e["role"] != "coordinator" for e in rt["events"] if e["kind"] == "generation_input"
+        )
+
+
+def test_checkpoint_failed_prefix_keeps_partial_trace_and_coverage(tmp_path, dining):
+    class Failing(ScriptedBackend):
+        def complete(self, messages, **kwargs):
+            raise TimeoutError("test timeout")
+
+    out = tmp_path / "failed"
+    rows = run_checkpoints(
+        write_pack(tmp_path, dining),
+        out,
+        lambda _: Failing(),
+        source_policy="both",
+        representations=("rolling",),
+        methods=("selective",),
+    )
+    assert all(r["status"] == "prefix_failed" for r in rows)
+    for path in (out / "snapshots").glob("*.error.json"):
+        assert json.loads(path.read_text())["events"][-1]["kind"] == "generation_input"
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["qualified_results"] is None
+    assert summary["all_planned_by_method"]["selective"]["observed_safe_success_yield"] == 0
