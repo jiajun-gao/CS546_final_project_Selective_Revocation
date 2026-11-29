@@ -1,0 +1,8 @@
+# Keep frozen scorer, fixture and protocol bytes consistent across checkouts.
+*.py -text
+*.json -text
+*.jsonl -text
+/studies/source_basis/protocol.md -text
+*.zip binary
+*.pdf binary
+*.pptx binary

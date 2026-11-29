@@ -13,9 +13,8 @@ from pathlib import Path
 from statistics import mean
 
 from .environment import ReportEnvironment
-from .evaluation import AUDIT_VERSION, completion_metrics, evaluate
-from .facts import GOAL_MATCHER_VERSION
-from .models import SYSTEM, prompt_spec, prompt_version
+from .evaluation import completion_metrics, evaluate
+from .models import PROMPT_VERSION, SYSTEM
 from .scenarios import cases, fingerprint, load_scenarios
 from .workflow import continue_case, prepare
 
@@ -54,9 +53,6 @@ def run_matrix(
     config=None,
     templates=None,
     world_seed=546,
-    prompt_profile="original",
-    plan_retries=0,
-    plan_policy="original",
 ):
     output = Path(output)
     scenarios = load_scenarios(dataset)
@@ -73,9 +69,6 @@ def run_matrix(
     output.mkdir(parents=True, exist_ok=False)
     (output / "episodes").mkdir()
     (output / "snapshots").mkdir()
-    source_files = [p for root in ("src", "tests") for p in Path(root).rglob("*.py")]
-    if (local_runner := Path("analysis/run_local_ablation.py")).is_file():
-        source_files.append(local_runner)
     manifest = {
         "schema_version": 1,
         "split": split,
@@ -89,25 +82,20 @@ def run_matrix(
         },
         "cases": [c.as_dict() for c in matrix],
         "dataset_sha256": fingerprint(json.loads(Path(dataset).read_text(encoding="utf-8"))),
-        "audit_version": AUDIT_VERSION,
-        "goal_matcher_version": GOAL_MATCHER_VERSION,
-        "prompt_profile": prompt_profile,
-        "plan_retries": plan_retries,
-        "plan_policy": plan_policy,
-        "prompt_version": prompt_version(prompt_profile),
-        "prompt_sha256": fingerprint(
-            SYSTEM if prompt_profile == "original" else prompt_spec(prompt_profile)
-        ),
+        "prompt_version": PROMPT_VERSION,
+        "prompt_sha256": fingerprint(SYSTEM),
         "python": platform.python_version(),
         "platform": platform.platform(),
         "packages": {d.metadata["Name"]: d.version for d in importlib.metadata.distributions()},
         "git": git_info(),
         "source_hashes": {
-            str(p): fingerprint(p.read_text(encoding="utf-8")) for p in sorted(source_files)
+            str(p): fingerprint(p.read_text(encoding="utf-8"))
+            for root in ("src", "tests")
+            for p in sorted(Path(root).rglob("*.py"))
         },
         "config": config or {},
         "budget": vars(budget) if budget else {},
-        "note": "Completion uses all planned episodes. Audited violations use reached episodes.",
+        "note": "Scripted runs validate mechanics only; they are not LLM research results.",
     }
     write_json(output / "manifest.json", manifest)
     rng = random.Random(546)
@@ -130,29 +118,15 @@ def run_matrix(
     for case in matrix:
         for repetition in range(repetitions):
             pair = f"{case.id}__r{repetition}"
-            prefix_events = []
-
-            def retain_prefix(rt, events=prefix_events):
-                events.extend(rt.events)
-
             try:
                 snapshot = prepare(
-                    case,
-                    backend_factory(repetition),
-                    budget,
-                    seed=world_seed + repetition,
-                    prompt_profile=prompt_profile,
-                    plan_retries=plan_retries,
-                    plan_policy=plan_policy,
-                    on_prefix_error=retain_prefix,
+                    case, backend_factory(repetition), budget, seed=world_seed + repetition
                 )
                 write_json(output / "snapshots" / f"{pair}.json", snapshot)
             except Exception as exc:
                 # Keep every planned episode in the denominator, including failed prefixes.
                 error = {"error_type": type(exc).__name__, "message": str(exc)}
-                write_json(
-                    output / "snapshots" / f"{pair}.error.json", {**error, "events": prefix_events}
-                )
+                write_json(output / "snapshots" / f"{pair}.error.json", error)
                 snapshot = None
             for method in methods:
                 row = dict(
@@ -180,16 +154,8 @@ def run_matrix(
                         time_to_first_progress_s=None,
                         status="prefix_failed",
                         world_checked=0,
-                        audit_version=AUDIT_VERSION,
-                        goal_matcher_version=GOAL_MATCHER_VERSION,
                     )
-                    episode = {
-                        "case": case.as_dict(),
-                        "error": error,
-                        "events": [],
-                        "prefix_error_trace": f"snapshots/{pair}.error.json",
-                        "effects": {},
-                    }
+                    episode = {"case": case.as_dict(), "error": error, "events": [], "effects": {}}
                 else:
                     rt, status = continue_case(case, snapshot, method, backend_factory(repetition))
                     metrics = evaluate(
@@ -251,22 +217,6 @@ def summarize(rows, bootstrap_samples=2000, seed=546):
             r.get("unmetered_model_calls", 0) for r in records
         )
         summary[method]["prefix_failures"] = sum(r["status"] == "prefix_failed" for r in records)
-        reached = [r for r in records if r.get("world_checked") == 1]
-        summary[method]["audited_episodes"] = len(reached)
-        summary[method]["episodes_with_violation_audited"] = sum(r["violation"] for r in reached)
-        summary[method]["violation_rate_audited"] = (
-            mean(r["violation"] for r in reached) if reached else None
-        )
-        progress_times = [
-            r["time_to_first_progress_s"]
-            for r in records
-            if r.get("time_to_first_progress_s") is not None
-        ]
-        summary[method]["episodes_with_timed_progress"] = len(progress_times)
-        summary[method]["mean_time_to_first_progress_s_when_observed"] = (
-            mean(progress_times) if progress_times else None
-        )
-        summary[method]["rejected_attempts"] = sum(r.get("rejected_attempts", 0) for r in records)
         if all("send_feasible" in r for r in records):
             local_feasible = sum(r["local_feasible_goals"] for r in records)
             local_completed = sum(r["local_completed_goals"] for r in records)

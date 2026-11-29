@@ -13,16 +13,14 @@ dependencies = ["langgraph>=1.0,<2", "pydantic>=2.7,<3"]
 llm = ["langchain>=1.0,<2"]
 openai = ["langchain-openai>=1.0,<2", "langchain>=1.0,<2"]
 anthropic = ["langchain-anthropic>=1.0,<2", "langchain>=1.0,<2"]
-dev = ["pytest>=8,<10", "ruff>=0.11", "selective-revocation[benchmark]"]
-benchmark = ["smolagents==1.26.0"]
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/selective_revocation", "src/revocation_bench"]
-exclude = ["/src/selective_revocation/memoryarena/tests"]
+dev = ["pytest>=8,<10", "ruff>=0.11"]
 
 [project.scripts]
 revocation = "selective_revocation.cli:main"
 revocation-benchmark = "selective_revocation.continuation_run:main"
+
+[tool.hatch.build.targets.wheel]
+exclude = ["/src/selective_revocation/memoryarena/tests"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "benchmarks/compact/funding.task.json" = "selective_revocation/data/compact/funding.task.json"

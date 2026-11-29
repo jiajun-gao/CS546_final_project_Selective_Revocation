@@ -10,14 +10,7 @@ import time
 from dataclasses import asdict, dataclass, field
 
 from .environment import ReportEnvironment
-from .models import (
-    PLAN_POLICIES,
-    PROMPT_PROFILES,
-    Backend,
-    ResponseError,
-    prompt_version,
-    system_prompt,
-)
+from .models import PROMPT_VERSION, SYSTEM, Backend, ResponseError
 
 METHODS = ("selective", "prompt-only", "halt-all", "full-restart", "action-only")
 ABLATIONS = ("no-context-rebuild", "no-transitive")
@@ -82,18 +75,8 @@ class Runtime:
     environment_sources: dict[str, dict] = field(default_factory=dict)
     queued_requests: dict[str, str] = field(default_factory=dict)
     world_at_cut: dict | None = None
-    prompt_profile: str = "original"
-    plan_retries: int = 0
-    plan_policy: str = "original"
 
     def __post_init__(self):
-        if (
-            self.prompt_profile not in PROMPT_PROFILES
-            or self.plan_policy not in PLAN_POLICIES
-            or type(self.plan_retries) is not int
-            or self.plan_retries not in (0, 1)
-        ):
-            raise ValueError("Unknown prompt profile or planner retry limit")
         self._lock = threading.RLock()
         self._started = time.monotonic()
         self._cut_time = None
@@ -136,9 +119,6 @@ class Runtime:
                     "environment_sources": self.environment_sources,
                     "queued_requests": self.queued_requests,
                     "world_at_cut": self.world_at_cut,
-                    "prompt_profile": self.prompt_profile,
-                    "plan_retries": self.plan_retries,
-                    "plan_policy": self.plan_policy,
                 }
             )
 
@@ -308,7 +288,7 @@ class Runtime:
                 evidence=[{"id": i, "text": self.nodes[i].text} for i in parents],
             )
             messages = [
-                {"role": "system", "content": system_prompt(role, self.prompt_profile)},
+                {"role": "system", "content": SYSTEM.format(role=role)},
                 {"role": "user", "content": json.dumps(payload)},
             ]
             estimate = self.backend.count_input(messages)
@@ -326,7 +306,7 @@ class Runtime:
                 task=task,
                 role=role,
                 messages=messages,
-                prompt_version=prompt_version(self.prompt_profile),
+                prompt_version=PROMPT_VERSION,
             )
         # Do not hold the commit/revoke lock during remote inference.
         try:
@@ -344,7 +324,6 @@ class Runtime:
                     "generation_error",
                     context=context,
                     usage=exc.usage,
-                    usage_kind=exc.usage_kind,
                     error=str(exc),
                     metadata=exc.metadata,
                 )

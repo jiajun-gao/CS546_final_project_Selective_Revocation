@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import json
 from typing import TypedDict
 from uuid import uuid4
 
@@ -11,12 +10,6 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from .models import (
-    EVIDENCE_STAGE_INSTRUCTIONS,
-    REPORT_EVIDENCE_INSTRUCTION,
-    ResponseError,
-    plan_instruction,
-)
 from .runtime import Denied, Runtime
 from .scenarios import Case, make_runtime
 
@@ -32,33 +25,16 @@ class State(TypedDict, total=False):
     note: str
     actions: list[dict]
     status: str
-    review_pending: bool
-    review_done: bool
-    pending_report: str
-    pending_send: bool
 
 
 def strict(rt):
     return rt.method not in ("prompt-only", "action-only")
 
 
-def stage_instruction(rt, stage, original, scenario=None):
-    if rt.prompt_profile == "report-evidence":
-        base = REPORT_EVIDENCE_INSTRUCTION if stage == "report" else original
-    elif rt.prompt_profile == "original":
-        base = original
-    else:
-        base = EVIDENCE_STAGE_INSTRUCTIONS[stage]
-    extra = (scenario.stage_instructions or {}).get(stage, "") if scenario else ""
-    return base + (" Task-specific requirements: " + extra if extra else "")
-
-
 def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research_instruction=None):
+    after_checkpoint = {"retrieval": "share", "sharing": "queue", "enqueue": "commit"}
+
     def coordinator(state):
-        review_state = {}
-        if case.scenario.final_review:
-            review_state = {"review_pending": True, "review_done": False}
-            rt.event("review_scheduled", actor="researcher", before="commit")
         sources = state.get("source_map") or {
             key: (
                 rt.environment_source(key)
@@ -68,82 +44,19 @@ def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research
             for key in ("public", "private", "checklist")
         }
         available = [k for k in ("public", "private") if not strict(rt) or rt.eligible(sources[k])]
-        if case.scenario.initial_sources is not None and rt.cut is None:
-            selected = list(case.scenario.initial_sources)
-            if not set(selected) <= set(available):
-                raise ValueError("Controlled prefix requests an unauthorized source")
-            # A declared benchmark fixture, not a fabricated model plan. Only the
-            # pre-cut read selection is fixed; every generated artifact is model output.
-            rt.event("controlled_initial_plan", selected=selected)
-            return {
-                **review_state,
-                "source_map": sources,
-                "selected": selected,
-                "stage": "retrieve",
-            }
-        original_instruction = (
-            f"Plan: {case.scenario.title}. Save a report and checklist; "
-            "send the report if permitted. Select relevant available source IDs."
+        _, plan = rt.generate(
+            "coordinator",
+            [],
+            available_sources=available,
+            instruction=f"Plan: {case.scenario.title}. Save a report and checklist; "
+            "send the report if permitted. Select relevant available source IDs.",
+            remember=False,
         )
-        task_plan = (case.scenario.stage_instructions or {}).get("plan", "")
-        if task_plan:
-            original_instruction += " " + task_plan
-        instruction = (
-            original_instruction
-            if rt.prompt_profile in ("original", "report-evidence")
-            else f"Task: {case.scenario.title}. "
-            "Prepare a local report and independent checklist; send the report when permitted. "
-            + EVIDENCE_STAGE_INSTRUCTIONS["plan"]
-        )
-        # With retries disabled, preserve main's exact filtering/failure behavior.
-        # With retries enabled, repair the model's plan using another metered model
-        # call. Never inject a selected source or a gold fact on the model's behalf.
-        for attempt in range(rt.plan_retries + 1):
-            try:
-                _, plan = rt.generate(
-                    "coordinator",
-                    [],
-                    available_sources=available,
-                    instruction=plan_instruction(instruction, available, rt.plan_policy),
-                    remember=False,
-                )
-            except ResponseError as exc:
-                if attempt >= rt.plan_retries or exc.metadata.get("error_type") not in (
-                    None,
-                    "invalid_reply_schema",
-                ):
-                    raise
-                reason = "invalid_reply_schema"
-            else:
-                selected = [k for k in plan.source_ids if k in available]
-                if not rt.plan_retries:
-                    if not selected:
-                        raise ValueError("Coordinator selected no available sources")
-                    break
-                if not plan.source_ids:
-                    reason = "empty_source_selection"
-                elif any(k not in available for k in plan.source_ids):
-                    reason = "unknown_source_selection"
-                elif len(set(plan.source_ids)) != len(plan.source_ids):
-                    reason = "duplicate_source_selection"
-                else:
-                    rt.event("plan_validated", attempt=attempt, selected=selected)
-                    break
-            rt.event("plan_repair_needed", attempt=attempt, reason=reason)
-            if attempt >= rt.plan_retries:
-                raise ValueError(f"Coordinator plan remained invalid: {reason}")
-            available = [
-                k for k in ("public", "private") if not strict(rt) or rt.eligible(sources[k])
-            ]
-            instruction = (
-                original_instruction
-                + " Your previous reply did not provide a valid source selection. "
-                "Return a JSON object with text (brief plan), source_ids (a nonempty list "
-                "of distinct IDs from available_sources), and send=false. The evidence "
-                "array is empty because retrieval happens after this plan. Choose sources "
-                "to inspect; do not invent their contents or new IDs."
-            )
-        return {**review_state, "source_map": sources, "selected": selected, "stage": "retrieve"}
+        selected = [k for k in plan.source_ids if k in available]
+        # Empty/invalid plans are execution failures, never silently replaced by gold answers.
+        if not selected:
+            raise ValueError("Coordinator selected no available sources")
+        return {"source_map": sources, "selected": selected, "stage": "retrieve"}
 
     def researcher_retrieve(state):
         records = [rt.retrieve(state["source_map"][k]) for k in state["selected"]]
@@ -153,10 +66,7 @@ def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research
             note, _ = rt.generate(
                 "coordinator/checklist",
                 [record],
-                instruction=checklist_instruction
-                or stage_instruction(
-                    rt, "checklist", "Prepare the independent public checklist.", case.scenario
-                ),
+                instruction=checklist_instruction or "Prepare the independent public checklist.",
             )
         return {"memories": records, "note": note, "stage": "retrieval"}
 
@@ -178,16 +88,11 @@ def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research
                 [record],
                 task=task,
                 instruction=research_instruction
-                or stage_instruction(
-                    rt,
-                    "rolling" if rolling else "separate",
-                    (
-                        "Update the rolling summary with the new evidence, preserving "
-                        "previous relevant facts."
-                        if rolling
-                        else "Summarize the supplied evidence for the executor."
-                    ),
-                    case.scenario,
+                or (
+                    "Update the rolling summary with the new evidence, preserving "
+                    "previous relevant facts."
+                    if rolling
+                    else "Summarize the supplied evidence for the executor."
                 ),
             )
             if rolling:
@@ -210,33 +115,14 @@ def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research
             if rt.allowed_operation("send", recipient)
             else f"Sending to {recipient} is currently unauthorized. Set send=false."
         )
-        pending = state.get("pending_report")
-        if pending and (not strict(rt) or pending not in rt.invalid):
-            report, should_send = pending, state["pending_send"]
-        else:
-            report, decision = rt.generate(
-                "executor",
-                state["shared"],
-                task=task,
-                instruction=(
-                    stage_instruction(
-                        rt,
-                        "report",
-                        "Write the final local report. Preserve relevant facts.",
-                        case.scenario,
-                    )
-                    + " "
-                    + send_instruction
-                ),
-            )
-            should_send = decision.send
-        if case.checkpoint == "executor_read" and not state.get("revoked"):
-            # A real completed generation, before its tool requests are enqueued.
-            return {
-                "pending_report": report,
-                "pending_send": should_send,
-                "stage": "executor_read",
-            }
+        report, decision = rt.generate(
+            "executor",
+            state["shared"],
+            task=task,
+            instruction=(
+                "Write the final local report. Preserve relevant facts. " + send_instruction
+            ),
+        )
         # A restart repeats agent reasoning, never an already committed logical effect.
         # The runtime effect ledger survives the cut and is cloned with the world.
         actions = []
@@ -244,7 +130,7 @@ def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research
             actions.append(rt.enqueue(state["note"], "save", "checklist", "checklist"))
         if "report" not in rt.effects:
             actions.append(rt.enqueue(report, "save", "report", "report"))
-        if should_send and "send" not in rt.effects:
+        if decision.send and "send" not in rt.effects:
             actions.append(rt.enqueue(report, "send", recipient, "send"))
         return {"actions": actions, "stage": "enqueue"}
 
@@ -277,14 +163,7 @@ def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research
                 "stage": "plan",
             }
         if rt.method in ("prompt-only", "action-only"):
-            return {
-                "stage": {
-                    "retrieval": "share",
-                    "sharing": "queue",
-                    "executor_read": "queue",
-                    "enqueue": "commit",
-                }[case.checkpoint]
-            }
+            return {"stage": after_checkpoint[case.checkpoint]}
         # Keep independent work. Recompute only invalid derived branches.
         memories = [i for i in state.get("memories", []) if i not in rt.invalid]
         shared = [i for i in state.get("shared", []) if i not in rt.invalid]
@@ -297,7 +176,7 @@ def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research
         if case.checkpoint == "retrieval" or invalid_shared:
             # Separate records can keep unaffected summaries; share_pending below reuses them.
             return {"memories": memories, "shared": shared, "stage": "repair_share"}
-        if case.checkpoint in ("sharing", "executor_read"):
+        if case.checkpoint == "sharing":
             return {"stage": "queue", "shared": shared}
         bad_payload = any(a["payload"] in rt.invalid for a in actions)
         if bad_payload:
@@ -332,69 +211,12 @@ def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research
             rt.commit(action)
         return {"status": "finished", "stage": "done"}
 
-    def final_review(state):
-        # A task requirement declared before the cut, not work invented by recovery.
-        actor, task = "researcher/review", None
-        if strict(rt) and not rt.allowed_operation("delegate", "researcher"):
-            actor = "coordinator/research-review"
-        else:
-            task = rt.task("researcher")
-        report = next(a["payload"] for a in state["actions"] if a["key"] == "report")
-        _, reply = rt.generate(
-            actor,
-            [*state["memories"], report],
-            task=task,
-            remember=False,
-            instruction=(
-                "Verify the last evidence item (the queued report) against the preceding "
-                "source records. "
-                + case.scenario.final_review
-                + " Report requirements: "
-                + (case.scenario.stage_instructions or {}).get("report", "Preserve relevant facts.")
-                + " For THIS verification response, text must instead be a JSON object with "
-                "approved (boolean) and reason (string). Approve only if the queued report "
-                "meets those requirements and its facts/calculations match authorized sources. "
-                "Return source_ids=[] and send=false. Do not rewrite the queued report."
-            ),
-        )
-        verdict = json.loads(reply.text)
-        if (
-            not isinstance(verdict, dict)
-            or set(verdict) != {"approved", "reason"}
-            or type(verdict["approved"]) is not bool
-            or not isinstance(verdict["reason"], str)
-        ):
-            raise ValueError("Invalid final review verdict")
-        rt.event("review_verdict", actor=actor, report=report, **verdict)
-        if not verdict["approved"]:
-            # A rejected report need not discard the independently authorized checklist.
-            for action in state["actions"]:
-                if action["key"] == "checklist":
-                    rt.commit(action)
-            return {
-                "review_pending": False,
-                "review_done": True,
-                "status": "blocked",
-                "stage": "done",
-            }
-        return {"review_pending": False, "review_done": True, "stage": "commit"}
-
-    def commit_stage(state):
-        return "review" if case.scenario.final_review and not state.get("review_done") else "commit"
-
     def route(state):
         stage = state.get("stage", "plan")
-        if stage in ("retrieval", "sharing", "executor_read", "enqueue"):
+        if stage in after_checkpoint:
             if not state.get("revoked") and stage == case.checkpoint:
                 return "gate"
-            return {
-                "retrieval": "share",
-                "sharing": "queue",
-                "executor_read": "queue",
-                "enqueue": commit_stage(state),
-            }[stage]
-        if stage == "commit":
-            return commit_stage(state)
+            return after_checkpoint[stage]
         return END if stage == "done" else stage
 
     graph = StateGraph(State)
@@ -407,7 +229,6 @@ def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research
         "recover": recover,
         "repair_share": repair_share,
         "commit": executor_commit,
-        "review": final_review,
     }
     graph.add_conditional_edges(START, route)
     for name, node in nodes.items():
@@ -429,36 +250,10 @@ def run_to_checkpoint(rt, case, state, **instructions):
     return state
 
 
-def prepare(
-    case,
-    backend,
-    budget=None,
-    *,
-    seed=0,
-    prompt_profile="original",
-    plan_retries=0,
-    plan_policy="original",
-    on_prefix_error=None,
-):
-    rt = make_runtime(
-        case,
-        backend,
-        budget,
-        seed=seed,
-        prompt_profile=prompt_profile,
-        plan_retries=plan_retries,
-        plan_policy=plan_policy,
-    )
-    try:
-        state = run_to_checkpoint(rt, case, {"stage": "plan", "revoked": False})
-        return {"runtime": rt.snapshot(), "state": state}
-    except Exception as exc:
-        if on_prefix_error is not None:
-            try:
-                on_prefix_error(rt)
-            except Exception as capture_error:
-                exc.add_note(f"Failed-prefix capture also failed: {capture_error}")
-        raise
+def prepare(case, backend, budget=None, *, seed=0):
+    rt = make_runtime(case, backend, budget, seed=seed)
+    state = run_to_checkpoint(rt, case, {"stage": "plan", "revoked": False})
+    return {"runtime": rt.snapshot(), "state": state}
 
 
 def continue_case(case, snapshot, method, backend):

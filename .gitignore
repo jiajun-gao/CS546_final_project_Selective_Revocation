@@ -33,3 +33,6 @@ results/
 
 # Personal walkthrough
 /docs/task-environment-zh.md
+
+# Historical live evidence is kept separately.
+/benchmarks/compact/*-evidence.zip
