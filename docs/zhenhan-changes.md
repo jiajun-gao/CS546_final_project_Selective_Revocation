@@ -1,18 +1,14 @@
 # What changed on zhenhan
 
-`main` at `2bc8b14` already ran a report from research through delivery. Jiajun's workflow decides what to read, Yingcheng's environment records what was saved or sent, and the executor explicitly decides whether to send. The starting point for this update was `zhenhan` at `ae15126`, which also had the planner experiments and executor checkpoints.
+The easiest place to see the change is the funding task. A private pledge is in the executor's notes, and the budget email is ready to go. Then someone withdraws permission to use the pledge. Does the executor send the right total? Does it send the private note back to the model while working that out? We can now check those two things separately.
 
-## From one report to a paired test
+We started from `zhenhan` at `ae15126`. The team already had most of the workflow on `main` (`2bc8b14`). Jiajun's planner picked the sources, the executor decided whether to send, and Yingcheng's environment kept the receipt. We kept all three. We changed [the workflow](../src/selective_revocation/workflow.py) so the new runner can pause the same agent after it reads the notes or queues the email. All five policies get a copy of that state and a fresh recovery budget. The [scorer](../src/selective_revocation/continuation_score.py) checks the saved report, the outbox and the logged model inputs. In the [public-bulletin study](../studies/source_basis/README.md), we also check the actual requests for the private pledge ID.
 
-Take the funding task. The executor reads a shared summary that includes a private pledge. We take a snapshot there, or one step later when the send is queued. The [runner](../src/selective_revocation/continuation_run.py) gives each of five policies a copy of that snapshot. The [scorer](../src/selective_revocation/continuation_score.py) checks the model inputs, saved report, checklist and outbox. That lets us catch a private note being sent back to the model even when the recipient gets the right total.
+Three pieces came from Yingcheng's later [DYC work](https://github.com/jiajun-gao/CS546_final_project_Selective_Revocation/tree/b36fd184f350d8081725c60521d0acd8d3a69b6d). We kept his request counter, picked the manual-review cases before running the agents as he did, and adapted his test for a restart that accidentally sends an old draft. His Luna runs are still on DYC.
 
-Two small changes in the old runtime make this possible. The graph can now pause on a runtime supplied by the caller, and each recovery starts its own budget. The [agent interface](agent-interface.md) lets another agent run the same tasks. The old MemoryArena converter, fixtures and tests moved into [one package](../src/selective_revocation/memoryarena/). The two scripts in `integrations/` still accept their old commands.
+The travel converter, its fixtures and its tests now live [together](../src/selective_revocation/memoryarena/). Both old command-line scripts still work. For a new agent, start with the [adapter example](../examples/document_agent.py). For the experiment where both executors got the same source documents, see the [paired results](../studies/fixed_source/README.md).
 
-## What came from DYC
-
-Yingcheng's report environment was already on `main`. From the later DYC checkpoint work (`b36fd18`), we reused the [usage counter](../src/selective_revocation/continuation_replay.py), adapted the rule for picking manual-review samples before a run, and carried over the [restart test](../tests/test_continuation_score.py) for a queued send. DYC's Luna experiment and its run archive stay on that branch. The [public-bulletin study](../studies/source_basis/README.md) and the [fixed-source comparison](../studies/fixed_source/README.md) are separate experiments added here.
-
-To try it offline from this checkout, use a fresh output directory. The second command regrades the files written by the first.
+To try the funding task offline, give it a fresh output directory. The second command checks the saved run.
 
 ```sh
 uv run --frozen revocation-benchmark --tasks funding --memories rolling --checkpoints send_enqueued --output results/funding-check
