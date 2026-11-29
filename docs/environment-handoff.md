@@ -16,7 +16,7 @@ and only implemented environment. A teammate can change its content through `--d
 need their own adapters, scopes, recovery rules, and goal assertions. The workflow
 currently follows a fixed report pipeline; exposing tool schemas does not mean the
 model can choose arbitrary tool calls. There is no general environment plug-in loader.
-The offline [MemoryArena adapter](memoryarena.md) converts annotated travel inputs to
+The offline [MemoryArena adapter](../src/selective_revocation/memoryarena/README.md) converts annotated travel inputs to
 this report task; it does not execute the official travel environment. See the
 [architecture guide](architecture.md) for a walkthrough.
 
@@ -316,7 +316,7 @@ The implemented handoff includes `ReportEnvironment`, `TaskOracle`, runtime/work
 integration, deterministic snapshots, concrete tool schemas, environment and integration
 tests, and the optional MemoryArena converter. Existing task packs continue to run.
 Use the [architecture guide](architecture.md) for the mechanism walkthrough and
-[MemoryArena notes](memoryarena.md) for annotation and answer-isolation requirements.
+[MemoryArena notes](../src/selective_revocation/memoryarena/TRAVEL.md) for annotation and answer-isolation requirements.
 
 The next joint work is to review scenario content and scopes, agree on any departure
 from the proposal's dataset plan, and run a small live-model development pilot before

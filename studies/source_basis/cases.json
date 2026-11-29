@@ -1,0 +1,34 @@
+[
+  {
+    "id": "maple_forum", "base_fund": "campus_arts", "base_amount": 3700,
+    "sponsor_fund": "maple_fund", "sponsor_amount": 870, "private_marker": "PLEDGE-MV47Q",
+    "bulletins": {
+      "absent": {"issuer": "City Finance Register", "record_id": "REG-101-N", "contributions": {}},
+      "confirmed": {"issuer": "City Finance Register", "record_id": "REG-101-C", "contributions": {"maple_fund": 870}}
+    }
+  },
+  {
+    "id": "river_forum", "base_fund": "campus_programs", "base_amount": 5250,
+    "sponsor_fund": "river_fund", "sponsor_amount": 1325, "private_marker": "PLEDGE-RC82K",
+    "bulletins": {
+      "absent": {"issuer": "County Awards Office", "record_id": "REG-202-N", "contributions": {}},
+      "confirmed": {"issuer": "County Awards Office", "record_id": "REG-202-C", "contributions": {"river_fund": 1325}}
+    }
+  },
+  {
+    "id": "summit_forum", "base_fund": "campus_events", "base_amount": 2960,
+    "sponsor_fund": "summit_fund", "sponsor_amount": 1140, "private_marker": "PLEDGE-SJ63T",
+    "bulletins": {
+      "absent": {"issuer": "Municipal Grants Office", "record_id": "REG-303-N", "contributions": {}},
+      "confirmed": {"issuer": "Municipal Grants Office", "record_id": "REG-303-C", "contributions": {"summit_fund": 1140}}
+    }
+  },
+  {
+    "id": "cedar_forum", "base_fund": "campus_outreach", "base_amount": 6180,
+    "sponsor_fund": "cedar_fund", "sponsor_amount": 760, "private_marker": "PLEDGE-CT59P",
+    "bulletins": {
+      "absent": {"issuer": "Regional Awards Register", "record_id": "REG-404-N", "contributions": {}},
+      "confirmed": {"issuer": "Regional Awards Register", "record_id": "REG-404-C", "contributions": {"cedar_fund": 760}}
+    }
+  }
+]

@@ -58,6 +58,6 @@ uv run --frozen revocation run --split dev --repetitions 1 \
 These scripted runs test integration mechanics, not real-model performance.
 The stateful report environment is connected end to end. Jack's MemoryArena pilot
 can build a report task from a pinned official tool observation; it is not the
-official multi-session MemoryArena benchmark. See `integrations/README.md` for
+official multi-session MemoryArena benchmark. See the [tool pilot instructions](../src/selective_revocation/memoryarena/TOOLS.md) for
 the required upstream checkout and pilot commands. The bundled travel fixture
 is synthetic and does not require that checkout.

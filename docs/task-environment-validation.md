@@ -42,7 +42,7 @@ is included for review. Reproduce raw logs from the repository root with:
 ```sh
 uv run revocation run --split dev --repetitions 1 --output results/environment-dev
 uv run revocation run --split eval --repetitions 1 --output results/environment-eval
-uv run python -m selective_revocation.memoryarena --input benchmarks/memoryarena_travel_fixture.json --annotations benchmarks/memoryarena_annotations.json --output results/memoryarena/taskpack.json
+uv run python -m selective_revocation.memoryarena --input src/selective_revocation/memoryarena/fixtures/memoryarena_travel_fixture.json --annotations src/selective_revocation/memoryarena/fixtures/memoryarena_annotations.json --output results/memoryarena/taskpack.json
 uv run revocation run --dataset results/memoryarena/taskpack.json --split dev --repetitions 1 --output results/memoryarena/pilot-final
 ```
 

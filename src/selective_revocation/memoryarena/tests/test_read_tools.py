@@ -3,7 +3,8 @@
 import json
 
 import pytest
-from memoryarena_adapter import MemoryArenaAdapter, scope_for
+
+from selective_revocation.memoryarena.read_tools import MemoryArenaAdapter, scope_for
 from selective_revocation.models import ScriptedBackend
 from selective_revocation.runtime import Denied, Grant, Runtime
 

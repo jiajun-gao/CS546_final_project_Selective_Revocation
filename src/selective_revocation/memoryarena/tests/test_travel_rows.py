@@ -1,19 +1,24 @@
 import copy
 import json
+import runpy
+import sys
 from pathlib import Path
 
 import pytest
 
-from selective_revocation.memoryarena import convert_travel_rows, main
+from selective_revocation import memoryarena
+from selective_revocation.memoryarena.travel_rows import convert_travel_rows, main
 from selective_revocation.scenarios import cases, load_scenarios
 
-ROOT = Path(__file__).resolve().parents[1]
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
 
 @pytest.fixture
 def inputs():
-    row = json.loads((ROOT / "benchmarks/memoryarena_travel_fixture.json").read_text())
-    annotations = json.loads((ROOT / "benchmarks/memoryarena_annotations.json").read_text())
+    row = json.loads((FIXTURES / "memoryarena_travel_fixture.json").read_text(encoding="utf-8"))
+    annotations = json.loads(
+        (FIXTURES / "memoryarena_annotations.json").read_text(encoding="utf-8")
+    )
     return row, annotations
 
 
@@ -139,13 +144,18 @@ def test_conversion_is_repeatable_and_hashes_input_changes(inputs):
     assert "DIFFERENT-ANSWER-NEVER-EXPOSE" not in json.dumps(second)
 
 
-def test_cli_writes_compatible_pack_without_overwriting_source(inputs, tmp_path):
+def test_cli_writes_compatible_pack_without_overwriting_source(inputs, tmp_path, monkeypatch):
     row, annotations = inputs
     source, sidecar, output = (tmp_path / name for name in ("input.json", "ann.json", "pack.json"))
     source.write_text(json.dumps(row), encoding="utf-8-sig")
     sidecar.write_text(json.dumps(annotations))
-    main(["--input", str(source), "--annotations", str(sidecar), "--output", str(output)])
+    args = ["--input", str(source), "--annotations", str(sidecar), "--output", str(output)]
+    monkeypatch.setattr(sys, "argv", ["selective_revocation.memoryarena", *args])
+    runpy.run_module("selective_revocation.memoryarena", run_name="__main__")
     assert load_scenarios(output)[0].id == "memoryarena-travel-dev"
+    assert json.loads(output.read_text(encoding="utf-8")) == memoryarena.convert_travel_rows(
+        row, annotations
+    )
     with pytest.raises(SystemExit):
         main(["--input", str(source), "--annotations", str(sidecar), "--output", str(source)])
     assert json.loads(source.read_text(encoding="utf-8-sig")) == row

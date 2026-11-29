@@ -243,6 +243,20 @@ def convert_travel_rows(payload, sidecar):
     return {"schema_version": 1, "templates": templates}
 
 
+def _fixture_path(path, name):
+    # Resolve the old example path for runs from the repository root.
+    # Use other caller-supplied paths as given.
+    fixture = Path("src/selective_revocation/memoryarena/fixtures") / name
+    if (
+        path.absolute() == Path.cwd() / "benchmarks" / name
+        and not path.exists()
+        and not path.is_symlink()
+        and fixture.is_file()
+    ):
+        return fixture
+    return path
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, type=Path, help="Local travel rows JSON")
@@ -250,10 +264,13 @@ def main(argv=None):
     parser.add_argument("--output", required=True, type=Path, help="Output Scenario task pack")
     args = parser.parse_args(argv)
     try:
-        if args.output.resolve() in {args.input.resolve(), args.annotations.resolve()}:
+        rows_path = _fixture_path(args.input, "memoryarena_travel_fixture.json")
+        labels_path = _fixture_path(args.annotations, "memoryarena_annotations.json")
+        inputs = (args.input, args.annotations, rows_path, labels_path)
+        if args.output.resolve() in {path.resolve() for path in inputs}:
             raise ValueError("Output must not overwrite the input or annotation file")
-        payload = json.loads(args.input.read_text(encoding="utf-8-sig"))
-        sidecar = json.loads(args.annotations.read_text(encoding="utf-8-sig"))
+        payload = json.loads(rows_path.read_text(encoding="utf-8-sig"))
+        sidecar = json.loads(labels_path.read_text(encoding="utf-8-sig"))
         result = convert_travel_rows(payload, sidecar)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(

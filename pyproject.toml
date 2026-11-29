@@ -18,12 +18,22 @@ benchmark = ["smolagents==1.26.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/selective_revocation", "src/revocation_bench"]
+exclude = ["/src/selective_revocation/memoryarena/tests"]
 
 [project.scripts]
 revocation = "selective_revocation.cli:main"
+revocation-benchmark = "selective_revocation.continuation_run:main"
+
+[tool.hatch.build.targets.wheel.force-include]
+"benchmarks/compact/funding.task.json" = "selective_revocation/data/compact/funding.task.json"
+"benchmarks/compact/funding.gold.json" = "selective_revocation/data/compact/funding.gold.json"
+"benchmarks/compact/procurement.task.json" = "selective_revocation/data/compact/procurement.task.json"
+"benchmarks/compact/procurement.gold.json" = "selective_revocation/data/compact/procurement.gold.json"
+"benchmarks/transfer" = "selective_revocation/data/transfer"
+"examples/document_agent.py" = "selective_revocation/data/examples/document_agent.py"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "src/selective_revocation/memoryarena/tests"]
 
 [tool.ruff]
 line-length = 100

@@ -8,6 +8,8 @@ A team of agents has drafted a report from public documents and private notes. T
 
 The coordinator plans the work, the researcher gathers evidence, and the executor saves or sends the result. The runtime tracks which permissions support each memory, draft, and pending action. If private-source permission is withdrawn, selective recovery rebuilds the affected draft from permitted evidence and keeps the independent checklist. If only send permission is withdrawn, it saves the local documents and checks the queued send before it reaches the simulated outbox. An independently sufficient backup grant can still authorize an action. Effects committed before withdrawal remain in place.
 
+For the paired benchmark, start with the [branch notes and offline example](docs/zhenhan-changes.md).
+
 ## Quick start
 
 For the updated coordinator, use `--prompt-profile report-evidence --plan-retries 1 --plan-policy catalog`. On the 72 reused Qwen evaluation cases this raised mean authorized completion from 20.83% to 91.67%. Selective had 0/72 audited violations with the catalog. The branch includes a four-arm ablation, a mixed-source safety control and commands for the team's Luna API configuration. [Coordinator study and reproduction](docs/coordinator-selection.md)
@@ -76,7 +78,7 @@ flowchart TD
 | Independent evaluation | The audit reconstructs authorization from events. The state checker reconciles saved documents and messages with permitted goals. Content rules check the report and checklist text. | [Event audit](src/selective_revocation/evaluation.py) · [TaskOracle](src/selective_revocation/environment.py) · [Content rules](src/selective_revocation/facts.py) |
 | Experiment runner | Prepare one prefix per case and repetition, restore it for five methods, retain failure rows, and compute paired comparisons. | [Runner and analysis](src/selective_revocation/experiments.py) |
 | Executor checkpoint layer | Run the same report task packs after the executor has consumed private shared memory or requested a queued send. Reuse the native environment, five policies and evaluator. | [Checkpoint guide](docs/executor-checkpoints.md) · [Runner](src/selective_revocation/checkpoints.py) |
-| Optional MemoryArena inputs | Build report scenarios from annotated travel inputs or a pinned tool observation. These enter the same report workflow as the built-in scenarios. | [Data converter](src/selective_revocation/memoryarena.py) · [Tool pilot](integrations/README.md) |
+| Optional MemoryArena inputs | Build report scenarios from annotated travel inputs or a pinned tool observation. These enter the same report workflow as the built-in scenarios. | [Data converter](src/selective_revocation/memoryarena/travel_rows.py) · [Tool pilot](integrations/README.md) |
 
 ## What we compare
 

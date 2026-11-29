@@ -481,6 +481,27 @@ class Runtime:
             self.event("commit", key=action["key"], **effect)
             return True
 
+    def _start_cut(self):
+        self.cut = len(self.events)
+        self._cut_time = time.monotonic()
+        self.calls = self.tokens = self.operations = 0
+        if self.environment is not None:
+            self.world_at_cut = self.environment.final_state()
+
+    def begin_continuation(self, method, revoked):
+        """Start one post-checkpoint budget, including the no-withdrawal control."""
+        if method not in METHODS:
+            raise ValueError(f"Unknown method: {method}")
+        with self._lock:
+            if self.cut is not None or not set(revoked) <= self.active:
+                raise ValueError("Expected a fresh cut and currently active grants")
+            self.method = method
+            self._start_cut()
+            for grant_id in revoked:
+                self.revoke(grant_id, method)
+            if not revoked and method == "full-restart":
+                self.histories.clear()
+
     def revoke(self, grant_id, method):
         if method not in (*METHODS, *ABLATIONS):
             raise ValueError(f"Unknown method: {method}")
@@ -493,11 +514,7 @@ class Runtime:
             self.active.remove(grant_id)
             self.epoch += 1
             if self.cut is None:
-                self.cut = len(self.events)
-                self._cut_time = time.monotonic()
-                self.calls = self.tokens = self.operations = 0
-                if self.environment is not None:
-                    self.world_at_cut = self.environment.final_state()
+                self._start_cut()
             grant = self.grants[grant_id]
             active_scopes = [
                 (self.grants[g].operation, self.grants[g].resource) for g in sorted(self.active)

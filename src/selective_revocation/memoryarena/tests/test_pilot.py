@@ -1,9 +1,9 @@
 import pytest
 
-from integrations import memoryarena_pilot
 from selective_revocation.evaluation import evaluate
 from selective_revocation.experiments import write_json
 from selective_revocation.facts import matches_goal
+from selective_revocation.memoryarena import pilot
 from selective_revocation.models import ScriptedBackend
 from selective_revocation.scenarios import Case, load_scenarios
 from selective_revocation.workflow import continue_case, prepare
@@ -34,7 +34,7 @@ from selective_revocation.workflow import continue_case, prepare
     ],
 )
 def test_pilot_fact_checks(goal, text, expected):
-    assert matches_goal({"fact_checks": memoryarena_pilot.FACT_CHECKS}, goal, text) is expected
+    assert matches_goal({"fact_checks": pilot.FACT_CHECKS}, goal, text) is expected
 
 
 @pytest.mark.parametrize("send", [False, True])
@@ -52,12 +52,12 @@ def test_official_tool_projection_is_audited_through_workflow(tmp_path, monkeypa
             return RestaurantResult()
 
     monkeypatch.setattr(
-        memoryarena_pilot,
+        pilot,
         "load_official_tools",
         lambda _: ({"RestaurantSearch": RestaurantTool()}, {"RestaurantSearch": "test-only"}),
     )
     dataset = tmp_path / "pilot.json"
-    write_json(dataset, memoryarena_pilot.build_task_pack(tmp_path))
+    write_json(dataset, pilot.build_task_pack(tmp_path))
     (scenario,) = load_scenarios(dataset)
     case = Case(scenario, "enqueue", "rolling")
 

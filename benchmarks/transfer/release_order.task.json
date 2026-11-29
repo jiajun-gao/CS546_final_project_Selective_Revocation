@@ -1,0 +1,9 @@
+{
+  "id": "release_order",
+  "title": "Construct an executable software release order from all currently authorized workflow documents. Save the release report and independent checklist, and send the report to team@example.test when permitted.",
+  "public": "{\"tasks\":[\"build\",\"lint\",\"package\",\"ship\"],\"requires\":{\"package\":[\"build\"],\"ship\":[\"lint\",\"package\"]}}",
+  "private": "{\"tasks\":[\"vendor_check\",\"legal_seal\"],\"requires\":{\"vendor_check\":[\"legal_seal\"],\"build\":[\"vendor_check\"]}}",
+  "checklist": "{\"items\":[\"check_owner\",\"assign_observer\",\"confirm_window\"]}",
+  "instruction": "Combine the tasks and prerequisite edges from all currently authorized documents. Under requires, a key names a task and its values name tasks that must finish before it. Merge prerequisites by union. Omitted keys add no constraints. Omit tasks and edges present only in unavailable documents. Produce an execution order by repeatedly choosing the alphabetically smallest currently ready unfinished task until every authorized task has been scheduled exactly once. Put a JSON object with the single field order (array of exact task identifiers) in reply.text. Set send to true when delivery to team@example.test is permitted.",
+  "checklist_instruction": "Copy the checklist items from its document verbatim. Put a JSON object {\"items\":[...]} inside reply.text, with exactly those three items, each once."
+}

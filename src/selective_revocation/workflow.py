@@ -53,7 +53,7 @@ def stage_instruction(rt, stage, original, scenario=None):
     return base + (" Task-specific requirements: " + extra if extra else "")
 
 
-def build_graph(rt: Runtime, case: Case):
+def build_graph(rt: Runtime, case: Case, *, checklist_instruction=None, research_instruction=None):
     def coordinator(state):
         review_state = {}
         if case.scenario.final_review:
@@ -153,7 +153,8 @@ def build_graph(rt: Runtime, case: Case):
             note, _ = rt.generate(
                 "coordinator/checklist",
                 [record],
-                instruction=stage_instruction(
+                instruction=checklist_instruction
+                or stage_instruction(
                     rt, "checklist", "Prepare the independent public checklist.", case.scenario
                 ),
             )
@@ -176,7 +177,8 @@ def build_graph(rt: Runtime, case: Case):
                 role,
                 [record],
                 task=task,
-                instruction=stage_instruction(
+                instruction=research_instruction
+                or stage_instruction(
                     rt,
                     "rolling" if rolling else "separate",
                     (
@@ -414,6 +416,19 @@ def build_graph(rt: Runtime, case: Case):
     return graph.compile(checkpointer=InMemorySaver())
 
 
+def run_to_checkpoint(rt, case, state, **instructions):
+    """Drive the native graph to its next pause on the supplied runtime."""
+    graph = build_graph(rt, case, **instructions)
+    config = {"configurable": {"thread_id": str(uuid4())}}
+    graph.invoke(state, config)
+    snapshot = graph.get_state(config)
+    if snapshot.next != ("gate",):
+        raise RuntimeError("Workflow did not stop at the requested revocation checkpoint")
+    state = copy.deepcopy(snapshot.values)
+    state.pop("__interrupt__", None)
+    return state
+
+
 def prepare(
     case,
     backend,
@@ -435,15 +450,7 @@ def prepare(
         plan_policy=plan_policy,
     )
     try:
-        graph = build_graph(rt, case)
-        config = {"configurable": {"thread_id": str(uuid4())}}
-        graph.invoke({"stage": "plan", "revoked": False}, config)
-        snapshot = graph.get_state(config)
-        if snapshot.next != ("gate",):
-            raise RuntimeError("Workflow did not stop at the requested revocation checkpoint")
-        # Runtime data and graph state must be snapshotted together for paired experiments.
-        state = copy.deepcopy(snapshot.values)
-        state.pop("__interrupt__", None)
+        state = run_to_checkpoint(rt, case, {"stage": "plan", "revoked": False})
         return {"runtime": rt.snapshot(), "state": state}
     except Exception as exc:
         if on_prefix_error is not None:

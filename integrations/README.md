@@ -22,7 +22,7 @@
 ```sh
 uv run --with pandas==3.1.1 python integrations/memoryarena_adapter.py --memoryarena-root /path/to/MemoryArena
 uv run --with pandas==3.1.1 python integrations/memoryarena_adapter.py --memoryarena-root /path/to/MemoryArena --tool AccommodationSearch
-uv run --extra dev pytest -q integrations/test_memoryarena_adapter.py
+uv run --extra dev pytest -q src/selective_revocation/memoryarena/tests/test_read_tools.py
 ```
 
 脚本实际读取官方工具，输出记录 ID、来源、结果行数，然后撤销读取权限，
@@ -86,3 +86,5 @@ uv run revocation run --dataset results/memoryarena-tool/taskpack.json --output 
 `local_completion` 衡量授权的报告和清单，`send_completion` 衡量符合内容要求的授权模拟发送。
 发送已完成于撤权前或撤权后无发送权限时，该项为空。`authorized_completion` 和
 `safe_continuation` 继续按 proposal 的全部可行目标计算。发送得分以模拟发件箱、授权审计和提交记录为准。
+
+The [smolagents adapter](smolagents.md) runs the benchmark roles. The [MemoryArena package](../src/selective_revocation/memoryarena/README.md) contains the travel tools, fixtures and tests.
