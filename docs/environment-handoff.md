@@ -16,7 +16,7 @@ and only implemented environment. A teammate can change its content through `--d
 need their own adapters, scopes, recovery rules, and goal assertions. The workflow
 currently follows a fixed report pipeline; exposing tool schemas does not mean the
 model can choose arbitrary tool calls. There is no general environment plug-in loader.
-The offline [MemoryArena adapter](../src/selective_revocation/memoryarena/README.md) converts annotated travel inputs to
+The offline [MemoryArena adapter](memoryarena.md) converts annotated travel inputs to
 this report task; it does not execute the official travel environment. See the
 [architecture guide](architecture.md) for a walkthrough.
 

@@ -1,7 +1,8 @@
 # LangGraph implementation guide
 
-This is a working, single-process research prototype of the proposal on branch
-`agent-workflow-Jiajun`. Agents use a configurable chat model; the default backend
+This guide describes the original single-process research prototype, first built on
+branch `agent-workflow-Jiajun`. The compact benchmark in the README reuses this runtime
+and workflow through `continuation.py`. Agents use a configurable chat model; the default backend
 is a deterministic test double. All tool effects are synthetic and remain in memory.
 No email is sent, reservation made, or external document changed.
 

@@ -36,7 +36,7 @@ Its three added paths do not collide with this branch's changed paths. That redu
 textual merge risk; it does not establish runtime protocol compatibility.
 
 Sources: [adapter implementation](https://github.com/jiajun-gao/CS546_final_project_Selective_Revocation/blob/fd6a85406ae20fe9bf13dbeb888806d535f8c47d/integrations/memoryarena_adapter.py),
-[adapter scope and commands](https://github.com/jiajun-gao/CS546_final_project_Selective_Revocation/blob/fd6a85406ae20fe9bf13dbeb888806d535f8c47d/integrations/README.md).
+and the [current MemoryArena guide](memoryarena.md).
 
 ## Integration work still needed
 

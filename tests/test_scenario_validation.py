@@ -58,7 +58,7 @@ def test_required_text_cannot_be_empty_or_another_type(tmp_path, field, value):
 
 
 @pytest.mark.parametrize(
-    "identifier", ["../outside", "a/b", "a\\b", "C:drive", "/root", "_start", "a.b", "中文", "x\n"]
+    "identifier", ["../outside", "a/b", "a\\b", "C:drive", "/root", "_start", "a.b", "café", "x\n"]
 )
 def test_ids_cannot_escape_output_directories(tmp_path, identifier):
     spec = {**template(), "id": identifier}
@@ -91,11 +91,11 @@ def test_utf8_extra_pack_metadata_and_supported_grants_are_preserved(tmp_path):
             {
                 **template(),
                 "id": f"case-{index}",
-                "title": "准备公开报告",
-                "public": "公开资料",
+                "title": "Préparer le rapport public",
+                "public": "Données publiques",
                 "revoke": grant,
                 "alternate": grant,
-                "upstream": {"repository": "https://example.test/source", "adaptation": "中文"},
+                "upstream": {"repository": "https://example.test/source", "adaptation": "résumé"},
             }
         )
     loaded = load_pack(
