@@ -79,6 +79,6 @@ Frameworks with their own message and tool loop can use the lower-level `--adapt
 | `docs/` | [Results](docs/results.md), [architecture](docs/architecture.md), [experiment protocol](docs/experiments.md) and [branch history](docs/zhenhan-changes.md). |
 | `proposal/`, `slides/`, `figures/` | Proposal, presentation and architecture figure. |
 
-Run the test suite with `uv run --frozen --extra dev python -m pytest -q tests src/selective_revocation/memoryarena/tests integrations studies/source_basis`.
+Run the test suite with `uv run --frozen --extra dev python -m pytest -q tests src/selective_revocation/memoryarena/tests integrations studies/source_basis studies/unlearning`.
 
 Live provider traces are stored in the [separate evidence repository](https://github.com/zzhao398/agent-memory-revocation-benchmark/tree/fe0be2289aee8cce50f862ac3a001dc834960599/benchmarks/compact). For the optional notice experiment, download `matrix-evidence.zip` and run `python -m selective_revocation.notice_study --archive PATH --output results/notice-check`.
