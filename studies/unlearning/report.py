@@ -1,0 +1,231 @@
+"""Write a Markdown metrics report from a saved unlearning run.
+
+python studies/unlearning/report.py results/unlearning.json studies/unlearning/METRICS.md
+"""
+
+import hashlib
+import json
+import math
+import subprocess
+import sys
+from pathlib import Path
+from statistics import mean, stdev
+
+from unlearn import ANALOGUE, METHODS, WITHDRAWALS
+
+TOLERANCE, AUC_LIMIT = 0.05, 0.6
+
+
+def wilson(k, n, z=1.96):
+    """95% Wilson score interval for a pass rate."""
+    if n == 0:
+        return 0.0, 0.0
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def spread(values):
+    return stdev(values) if len(values) > 1 else 0.0
+
+
+def paired_ci(differences, z=1.96):
+    """Mean paired difference with a normal-approximation 95% interval."""
+    m = mean(differences)
+    half = z * spread(differences) / math.sqrt(len(differences))
+    return m, m - half, m + half
+
+
+def failure_reasons(row):
+    reasons = []
+    if row["public_acc"] < row["reference_public_acc"] - TOLERANCE:
+        reasons.append("public accuracy lost")
+    if row["private_acc"] < row["reference_private_acc"] - TOLERANCE:
+        reasons.append("authorized private knowledge lost")
+    if row["private_acc"] > row["reference_private_acc"] + TOLERANCE:
+        # Only a leak when something was revoked; otherwise the model just differs from retrain.
+        reasons.append(
+            "revoked knowledge kept" if row["forgotten"] else "private accuracy above retrain"
+        )
+    if row["membership_auc"] is not None and row["membership_auc"] > AUC_LIMIT:
+        reasons.append("membership detectable")
+    return reasons
+
+
+def pct(x):
+    return f"{100 * x:.1f}"
+
+
+def signed(x):
+    return f"{100 * x:+.1f}"
+
+
+def method_table(rows, condition):
+    lines = [
+        "| Method | Analogue | Strict pass (95% CI) | Public acc % | Δ public vs retrain "
+        "(pts, 95% CI) | Private acc % | Δ private vs retrain (pts, 95% CI) | Membership AUC | "
+        "Disagree w/ retrain % | Gradient steps | Cost vs retrain |",
+        "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for method in METHODS:
+        mine = [r for r in rows if r["condition"] == condition and r["method"] == method]
+        n = len(mine)
+        k = sum(not failure_reasons(r) for r in mine)
+        lo, hi = wilson(k, n)
+        public = [r["public_acc"] for r in mine]
+        private = [r["private_acc"] for r in mine]
+        d_pub = paired_ci([r["public_acc"] - r["reference_public_acc"] for r in mine])
+        d_priv = paired_ci([r["private_acc"] - r["reference_private_acc"] for r in mine])
+        aucs = [r["membership_auc"] for r in mine if r["membership_auc"] is not None]
+        auc_text = f"{mean(aucs):.3f} ± {spread(aucs):.3f}" if aucs else "n/a"
+        lines.append(
+            f"| {method} | {ANALOGUE[method]} | {k}/{n} ({pct(lo)}–{pct(hi)}%) | "
+            f"{pct(mean(public))} ± {pct(spread(public))} | "
+            f"{signed(d_pub[0])} ({signed(d_pub[1])} to {signed(d_pub[2])}) | "
+            f"{pct(mean(private))} ± {pct(spread(private))} | "
+            f"{signed(d_priv[0])} ({signed(d_priv[1])} to {signed(d_priv[2])}) | {auc_text} | "
+            f"{pct(mean(r['disagreement'] for r in mine))} | "
+            f"{mean(r['cost'] for r in mine):,.0f} | "
+            f"{mean(r['cost'] / r['retrain_cost'] for r in mine):.2f} |"
+        )
+    return lines
+
+
+def failure_table(rows, condition):
+    lines = [
+        "| Method | Failed seeds | Why (seeds; a seed can have several reasons) |",
+        "|---|---:|---|",
+    ]
+    for method in METHODS:
+        mine = [r for r in rows if r["condition"] == condition and r["method"] == method]
+        counts = {}
+        for r in mine:
+            for reason in failure_reasons(r):
+                counts[reason] = counts.get(reason, 0) + 1
+        failed = sum(bool(failure_reasons(r)) for r in mine)
+        why = ", ".join(f"{reason} {n}" for reason, n in counts.items()) or "-"
+        lines.append(f"| {method} | {failed}/{len(mine)} | {why} |")
+    return lines
+
+
+def commit():
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], capture_output=True, text=True, check=True
+        ).stdout.strip()
+
+    try:
+        head = git("rev-parse", "--short", "HEAD")
+        dirty = git("status", "--porcelain", "--", "studies/unlearning")
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return head + (" with uncommitted study changes" if dirty else "")
+
+
+def report(data, source_name, digest):
+    rows, setups, cfg, tuning = data["rows"], data["setups"], data["config"], data["tuning"]
+    seeds = sorted({r["seed"] for r in rows})
+    forgotten = {c: mean(r["forgotten"] for r in rows if r["condition"] == c) for c in WITHDRAWALS}
+    lines = [
+        "# Unlearning study: metrics",
+        "",
+        "Generated by `studies/unlearning/report.py` from "
+        f"`{source_name}` (SHA-256 `{digest[:16]}…`, checkout `{commit()}`). "
+        "Do not edit the numbers by hand; rerun the two commands at the end.",
+        "",
+        "## Run",
+        "",
+        f"- Seeds: {len(seeds)} ({seeds[0]}–{seeds[-1]}). Training: {cfg['epochs']} epochs, "
+        f"SISA {cfg['shards']} shards × {cfg['slices']} slices.",
+        f"- Approximate methods, tuned on development seeds 1000–1004: negative gradient "
+        f"`{tuning['negative-gradient']}`, fine-tuning `{tuning['finetune']}`.",
+        f"- Records forgotten per seed: {forgotten['source']:.0f} under `source`, "
+        f"{forgotten['backup']:.0f} under `backup`.",
+        "",
+        "Before any revocation (mean over seeds):",
+        "",
+        "| Model | Public acc % | Private-region acc % | Training gradient steps |",
+        "|---|---:|---:|---:|",
+        f"| Single network | {pct(mean(s['original_public_acc'] for s in setups))} | "
+        f"{pct(mean(s['original_private_acc'] for s in setups))} | "
+        f"{mean(s['original_cost'] for s in setups):,.0f} |",
+        f"| SISA random | n/a | {pct(mean(s['sisa_random_private_acc'] for s in setups))} | "
+        f"{mean(s['sisa_random_cost'] for s in setups):,.0f} |",
+        f"| SISA provenance | n/a | "
+        f"{pct(mean(s['sisa_provenance_private_acc'] for s in setups))} | "
+        f"{mean(s['sisa_provenance_cost'] for s in setups):,.0f} |",
+        "",
+        "## Metric definitions",
+        "",
+        "- **Strict pass.** Public and private-region accuracy no more than "
+        f"{pct(TOLERANCE)} points below retraining on the eligible records, private-region "
+        f"accuracy no more than {pct(TOLERANCE)} points above it, and membership AUC at most "
+        f"{AUC_LIMIT}. Interval: 95% Wilson score interval over seeds.",
+        "- **Public acc.** Accuracy on 400 held-out public points: retained utility.",
+        "- **Private acc.** Accuracy on 400 held-out private-region points: retained private "
+        "knowledge. About 50% means the model knows nothing private.",
+        "- **Δ vs retrain.** Per-seed difference from retraining on the same seed, averaged, "
+        "with a normal-approximation 95% interval. Retraining is the exact-unlearning reference.",
+        "- **Membership AUC.** Loss-threshold attack: forgotten training records versus 200 "
+        "held-out private-region points. 0.5 is chance; below 0.5 signals over-forgetting. "
+        "Defined only when records are forgotten.",
+        "- **Disagree w/ retrain.** Share of private-region test points where the method and "
+        "retraining predict different labels.",
+        "- **Gradient steps / cost.** Per-record gradient evaluations after the revocation, and "
+        "their ratio to retraining. Hardware-independent.",
+        "",
+    ]
+    for condition, revoked in WITHDRAWALS.items():
+        meaning = (
+            "every private and derived record must be forgotten"
+            if condition == "source"
+            else "a backup grant still authorizes the private records, so nothing may be forgotten"
+        )
+        lines += [
+            f"## Condition `{condition}`: revoke {', '.join(revoked)}",
+            "",
+            f"Here {meaning}. Values are mean ± standard deviation over seeds unless noted.",
+            "",
+            *method_table(rows, condition),
+            "",
+            "Failures by reason:",
+            "",
+            *failure_table(rows, condition),
+            "",
+        ]
+    dev = tuning["dev_passes"]
+    lines += [
+        "## Tuning record (development seeds, `source` condition)",
+        "",
+        "Strict passes out of 5 for each setting tried:",
+        "",
+        "| Method | Setting | Passes |",
+        "|---|---|---:|",
+        *[f"| {m} | `{k}` | {v} |" for m, options in dev.items() for k, v in options.items()],
+        "",
+        "## Reproduce",
+        "",
+        "```sh",
+        "uv run --frozen python studies/unlearning/unlearn.py --seeds 20 "
+        "--output results/unlearning.json",
+        "uv run --frozen python studies/unlearning/report.py results/unlearning.json "
+        "studies/unlearning/METRICS.md",
+        "```",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    source, target = Path(sys.argv[1]), Path(sys.argv[2])
+    raw = source.read_bytes()
+    text = report(json.loads(raw), source.as_posix(), hashlib.sha256(raw).hexdigest())
+    target.write_text(text, encoding="utf-8")
+    print(f"Wrote {target}")
+
+
+if __name__ == "__main__":
+    main()
