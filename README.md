@@ -47,7 +47,7 @@ Across 24 verified checkpoints on two tasks, selective retention reached strict 
 | Action only | 20 | 0 | 19 | 21 | 60 |
 | Halt all | 0 | 0 | 0 | 0 | 0 |
 
-A one-sentence clarification of the notice raised restart from 2/24 to 22/24 under the backup grant. [All results](docs/results.md) covers that study, two other agent integrations, two transfer tasks, the public-confirmation study, the summary-reuse cost study and the earlier 1,080-episode evaluation. The [paper](output/pdf/continuation-study.pdf) gives the full methods.
+A one-sentence clarification of the notice raised restart from 2/24 to 22/24 under the backup grant. [All results](docs/results.md) covers that study, two other agent integrations, two transfer tasks, the public-confirmation study, the summary-reuse cost study and the earlier 1,080-episode evaluation.
 
 ## Use your own agent
 
@@ -75,9 +75,8 @@ Frameworks with their own message and tool loop can use the lower-level `--adapt
 | `benchmarks/compact/`, `benchmarks/transfer/` | Task files and separate answer files. `benchmarks/scenarios.json` holds the earlier template set. |
 | `examples/`, `integrations/` | Example document agent, smolagents adapter and MemoryArena helpers ([guide](docs/memoryarena.md)). |
 | `studies/` | [Public-confirmation study](studies/source_basis/README.md) and [summary-reuse study](studies/fixed_source/README.md). |
-| `paper/`, `output/pdf/` | Paper source and PDF. |
 | `docs/` | [Results](docs/results.md), [architecture](docs/architecture.md) and [experiment protocol](docs/experiments.md). |
-| `proposal/`, `slides/`, `figures/` | Proposal, presentation and architecture figure. |
+| [`archive/proposal/`](archive/proposal/) | Original proposal (PDF and LaTeX), proposal slides and architecture figure. |
 
 Run the test suite with `uv run --frozen --extra dev python -m pytest -q tests src/selective_revocation/memoryarena/tests integrations studies/source_basis studies/unlearning`.
 
