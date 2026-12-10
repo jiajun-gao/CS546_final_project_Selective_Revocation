@@ -76,7 +76,7 @@ Frameworks with their own message and tool loop can use the lower-level `--adapt
 | `examples/`, `integrations/` | Example document agent, smolagents adapter and MemoryArena helpers ([guide](docs/memoryarena.md)). |
 | `studies/` | [Public-confirmation study](studies/source_basis/README.md) and [summary-reuse study](studies/fixed_source/README.md). |
 | `paper/`, `output/pdf/` | Paper source and PDF. |
-| `docs/` | [Results](docs/results.md), [architecture](docs/architecture.md), [experiment protocol](docs/experiments.md) and [branch history](docs/zhenhan-changes.md). |
+| `docs/` | [Results](docs/results.md), [architecture](docs/architecture.md) and [experiment protocol](docs/experiments.md). |
 | `proposal/`, `slides/`, `figures/` | Proposal, presentation and architecture figure. |
 
 Run the test suite with `uv run --frozen --extra dev python -m pytest -q tests src/selective_revocation/memoryarena/tests integrations studies/source_basis studies/unlearning`.
